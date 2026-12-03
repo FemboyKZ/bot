@@ -1,5 +1,8 @@
 const { Events } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/roles.js");
 const { roleDoc } = require("../../../utils/docs.js");
@@ -29,6 +32,6 @@ module.exports = {
 				{ name: "Mentionable?", value: `${role.mentionable}`, inline: false },
 			);
 
-		await channel.send({ embeds: [embed] });
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

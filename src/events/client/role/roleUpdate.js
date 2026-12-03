@@ -1,5 +1,8 @@
 const { Events } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/roles.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { roleDoc } = require("../../../utils/docs.js");
@@ -67,6 +70,6 @@ module.exports = {
 			.addFields(changes)
 			.setFooter({ text: `FKZ • Role ID: ${newRole.id}` });
 
-		await channel.send({ embeds: [embed] });
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

@@ -3,7 +3,6 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const schema = require("../../schemas/autoRoles.js");
 
@@ -11,17 +10,15 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("autorole-remove")
 		.setDescription("[Admin] Remove a role from the autoroles")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addRoleOption((option) =>
 			option
 				.setName("role")
 				.setDescription("The role to remove from the autoroles")
 				.setRequired(true),
 		),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const role = interaction.options.getRole("role");
 		const { modifiedCount } = await schema.updateOne(
 			{ Guild: interaction.guild.id },

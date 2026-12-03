@@ -1,5 +1,9 @@
 const { Events } = require("discord.js");
-const { migrateEmojiKeys } = require("../../../utils/reactionRoles.js");
+const { runMigrations } = require("../../../utils/migrations.js");
+const { setErrorSink } = require("../../../utils/handleConsole.js");
+const { getBotLogChannel } = require("../../../utils/auditChannel.js");
+const { codeBlock } = require("../../../utils/messageLog.js");
+const { startHeartbeat } = require("../../../utils/heartbeat.js");
 
 module.exports = {
 	name: Events.ClientReady,
@@ -7,9 +11,12 @@ module.exports = {
 	async execute(client) {
 		console.log(`Client ready as ${client.user.tag} (${client.user.id})`);
 
-		await migrateEmojiKeys().catch((error) =>
-			console.error("Reaction role key migration failed:", error),
+		setErrorSink((text) =>
+			getBotLogChannel(client)?.send({ content: codeBlock(text) }),
 		);
+
+		startHeartbeat(client);
+		await runMigrations();
 
 		try {
 			await client.registerCommands();

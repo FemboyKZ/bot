@@ -4,39 +4,76 @@ const {
 	ChannelType,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
-const { fkzEmbed } = require("../../utils/embeds.js");
+
+// Discord's poll limits.
+const MAX_ANSWERS = 10;
+const MAX_HOURS = 768;
+
+const data = new SlashCommandBuilder()
+	.setName("poll")
+	.setDescription("[Admin] Create a poll")
+	.addStringOption((option) =>
+		option
+			.setName("question")
+			.setDescription("What to vote on")
+			.setMaxLength(300)
+			.setRequired(true),
+	)
+	.addChannelOption((option) =>
+		option
+			.setName("channel")
+			.setDescription("Channel to post the poll in")
+			.addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+			.setRequired(true),
+	);
+
+for (let i = 1; i <= MAX_ANSWERS; i += 1) {
+	data.addStringOption((option) =>
+		option
+			.setName(`answer-${i}`)
+			.setDescription(`Answer ${i}`)
+			.setMaxLength(55)
+			.setRequired(i <= 2),
+	);
+}
+
+data
+	.addIntegerOption((option) =>
+		option
+			.setName("hours")
+			.setDescription("How long the poll runs (default 24)")
+			.setMinValue(1)
+			.setMaxValue(MAX_HOURS)
+			.setRequired(false),
+	)
+	.addBooleanOption((option) =>
+		option
+			.setName("multiple")
+			.setDescription("Allow picking more than one answer")
+			.setRequired(false),
+	);
 
 module.exports = {
-	data: new SlashCommandBuilder()
-		.setName("poll")
-		.setDescription("[Admin] Create a vote poll")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-		.addStringOption((option) =>
-			option
-				.setName("description")
-				.setDescription("specify the thing to vote for")
-				.setRequired(true),
-		)
-		.addChannelOption((option) =>
-			option
-				.setName("channel")
-				.setDescription("channel you would like to send the vote poll to")
-				.addChannelTypes(ChannelType.GuildText)
-				.setRequired(true),
-		),
+	data,
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
-		const channel = interaction.options.getChannel("channel");
-		const description = interaction.options.getString("description");
+		const { options } = interaction;
+		const channel = options.getChannel("channel");
+		const answers = [];
+		for (let i = 1; i <= MAX_ANSWERS; i += 1) {
+			const text = options.getString(`answer-${i}`);
+			if (text) answers.push({ text });
+		}
 
 		const message = await channel.send({
-			embeds: [fkzEmbed().setDescription(description)],
+			poll: {
+				question: { text: options.getString("question") },
+				answers,
+				duration: options.getInteger("hours") ?? 24,
+				allowMultiselect: options.getBoolean("multiple") ?? false,
+			},
 		});
-		await message.react("✅");
-		await message.react("❌");
 
 		await interaction.reply({
 			content: `Poll created: ${message.url}`,

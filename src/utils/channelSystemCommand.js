@@ -4,7 +4,6 @@ const {
 	ChannelType,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("./permissions.js");
 const { fkzEmbed } = require("./embeds.js");
 const schema = require("../schemas/baseSystem.js");
 const { invalidateSystem } = require("./systemConfig.js");
@@ -17,7 +16,6 @@ function channelSystemCommand({ name, id, label }) {
 		data: new SlashCommandBuilder()
 			.setName(name)
 			.setDescription(`[Admin] Set up the ${label} channel`)
-			.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 			.addSubcommand((command) =>
 				command
 					.setName("setup")
@@ -34,9 +32,9 @@ function channelSystemCommand({ name, id, label }) {
 				command.setName("disable").setDescription(`[Admin] Disable ${label}`),
 			),
 
-		async execute(interaction) {
-			if (!(await requireAdmin(interaction))) return;
+		permission: PermissionFlagsBits.Administrator,
 
+		async execute(interaction) {
 			const { guild, options } = interaction;
 			const filter = { Guild: guild.id, ID: id };
 			const embed = fkzEmbed().setTitle(`${Label} setup`);

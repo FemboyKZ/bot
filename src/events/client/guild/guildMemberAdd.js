@@ -2,10 +2,14 @@ const { Collection, Events } = require("discord.js");
 const autoroles = require("../../../schemas/autoRoles.js");
 const mutes = require("../../../schemas/moderation/mutes.js");
 const muteRoles = require("../../../schemas/moderation/muteRoles.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { memberDoc } = require("../../../utils/docs.js");
+const { roleProblem } = require("../../../utils/permissions.js");
 
 async function findUsedInvite(guild, client) {
 	try {
@@ -22,34 +26,36 @@ async function findUsedInvite(guild, client) {
 	}
 }
 
+const NEW_ACCOUNT_DAYS = 7;
+
 module.exports = {
 	name: Events.GuildMemberAdd,
 	async execute(member, client) {
 		const { guild } = member;
 
-		// Auto roles
-		const autoroleData = await autoroles.findOne({ Guild: guild.id });
-		for (const roleId of autoroleData?.Roles ?? []) {
-			const role = guild.roles.cache.get(roleId);
-			if (!role) continue;
-			try {
-				await member.roles.add(role);
-			} catch (e) {
-				console.error(`Failed to add autorole ${roleId}:`, e);
-			}
-		}
-
-		// Re-apply mute role on rejoin.
-		if (await mutes.exists({ Guild: guild.id, User: member.id })) {
-			const muteRole = await muteRoles.findOne({ Guild: guild.id });
-			const role = muteRole && guild.roles.cache.get(muteRole.Role);
-			if (role) {
-				try {
-					await member.roles.add(role);
-				} catch (e) {
-					console.error("Failed to re-apply mute role:", e);
-				}
-			}
+		// Autoroles, roles held before leaving, and the mute role if still muted.
+		const [autoroleData, previous, muted, muteRole] = await Promise.all([
+			autoroles.findOne({ Guild: guild.id }),
+			logs.findOne({ Guild: guild.id, User: member.id, Left: true }),
+			mutes.exists({ Guild: guild.id, User: member.id }),
+			muteRoles.findOne({ Guild: guild.id }),
+		]);
+		const restored = (previous?.Roles ?? [])
+			.map((id) => guild.roles.cache.get(id))
+			.filter((role) => role && !roleProblem(role));
+		const roleIds = new Set([
+			...(autoroleData?.Roles ?? []),
+			...restored.map((role) => role.id),
+		]);
+		if (muted && muteRole) roleIds.add(muteRole.Role);
+		const roles = [...roleIds]
+			.map((id) => guild.roles.cache.get(id))
+			.filter((role) => role && !roleProblem(role));
+		if (roles.length) {
+			// One request; per-role adds hit the rate limit on raids.
+			await member.roles
+				.add(roles)
+				.catch((e) => console.error("Failed to give roles on join:", e));
 		}
 
 		const invite = await findUsedInvite(guild, client);
@@ -67,6 +73,8 @@ module.exports = {
 		if (!channel) return;
 
 		const inviterId = invite?.inviterId;
+		const created = member.user.createdTimestamp;
+		const isNew = Date.now() - created < NEW_ACCOUNT_DAYS * 86_400_000;
 		const embed = fkzEmbed()
 			.setTitle(`${member.user.username} Has Joined the Server!`)
 			.setFooter({ text: `FKZ • ID: ${member.id}` })
@@ -79,6 +87,16 @@ module.exports = {
 					name: "User",
 					value: `<@${member.id}> - \`${member.user.username}\``,
 					inline: true,
+				},
+				{
+					name: "Account Created",
+					value: `<t:${Math.floor(created / 1000)}:R>${isNew ? " - **new account**" : ""}`,
+					inline: true,
+				},
+				{
+					name: "Roles Restored",
+					value: restored.join(", ").slice(0, 1024) || "None",
+					inline: false,
 				},
 				{
 					name: "Inviter",
@@ -94,6 +112,6 @@ module.exports = {
 				},
 			);
 
-		await channel.send({ embeds: [embed] });
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

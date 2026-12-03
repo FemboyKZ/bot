@@ -1,4 +1,3 @@
-const { resolvePartialEmoji } = require("discord.js");
 const reactions = require("../schemas/reactionRoles.js");
 const { emojiKey } = require("./emoji.js");
 
@@ -21,17 +20,4 @@ async function findReactionRole(reaction, user, client) {
 	return { member, roleId: data.Role };
 }
 
-// Keys used to be "<a?:name:id>" (broken by renames) or raw unicode with U+FE0F.
-async function migrateEmojiKeys() {
-	const legacy = await reactions.find({ Emoji: /^<a?:\w+:\d+>$|\uFE0F/ });
-	for (const doc of legacy) {
-		doc.Emoji = emojiKey(resolvePartialEmoji(doc.Emoji));
-		await doc
-			.save()
-			.catch((error) =>
-				console.error(`Failed to migrate reaction role ${doc._id}:`, error),
-			);
-	}
-}
-
-module.exports = { findReactionRole, migrateEmojiKeys };
+module.exports = { findReactionRole };

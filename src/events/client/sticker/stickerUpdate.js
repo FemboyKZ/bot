@@ -1,5 +1,8 @@
 const { Events } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/stickers.js");
 const { stickerDoc } = require("../../../utils/docs.js");
@@ -37,6 +40,6 @@ module.exports = {
 			.setTitle("Sticker Edited")
 			.addFields(changes);
 
-		await channel.send({ embeds: [embed] });
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

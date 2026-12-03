@@ -10,4 +10,6 @@ const emojis = new Schema({
 	Image: { type: String, default: null }, // URL
 });
 
+emojis.index({ Guild: 1 });
+
 module.exports = model("emojis", emojis);

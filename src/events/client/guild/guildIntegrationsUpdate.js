@@ -1,5 +1,8 @@
 const { Events } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
 module.exports = {
@@ -17,8 +20,6 @@ module.exports = {
 				"A server integration was added, removed or changed. See the audit log for details.",
 			);
 
-		await channel
-			.send({ embeds: [embed] })
-			.catch((e) => console.error("GuildIntegrationsUpdate send failed:", e));
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

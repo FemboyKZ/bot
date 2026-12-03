@@ -1,5 +1,8 @@
 const { Events } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
 module.exports = {
@@ -21,8 +24,6 @@ module.exports = {
 				inline: false,
 			});
 
-		await auditChannel
-			.send({ embeds: [embed] })
-			.catch((e) => console.error("ChannelPinsUpdate send failed:", e));
+		await sendAudit(auditChannel, { embeds: [embed] });
 	},
 };

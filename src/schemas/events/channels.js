@@ -10,4 +10,6 @@ const channels = new Schema({
 	Created: { type: Date, default: null },
 });
 
+channels.index({ Guild: 1 });
+
 module.exports = model("channels", channels);

@@ -1,5 +1,8 @@
 const { Events } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/automodRules.js");
 const { automodRuleDoc } = require("../../../utils/docs.js");
@@ -40,6 +43,6 @@ module.exports = {
 			.setFooter({ text: `FKZ • ID: ${newRule.id}` })
 			.addFields(changes);
 
-		await channel.send({ embeds: [embed] });
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

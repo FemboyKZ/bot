@@ -3,18 +3,15 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const schema = require("../../schemas/autoRoles.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("autorole-list")
-		.setDescription("[Admin] List all autoroles")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+		.setDescription("[Admin] List all autoroles"),
+	permission: PermissionFlagsBits.Administrator,
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const autoroleData = await schema.findOne({
 			Guild: interaction.guild.id,
 		});

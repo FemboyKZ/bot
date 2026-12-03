@@ -8,15 +8,24 @@ const {
 } = require("discord.js");
 const schema = require("../../schemas/baseSystem.js");
 const status = require("../../schemas/requestStatus.js");
-const { createCooldown } = require("../../utils/cooldown.js");
-const { submitRequest, reviewButtons } = require("../../utils/requests.js");
+const {
+	submitRequest,
+	reviewButtons,
+	onAccept,
+} = require("../../utils/requests.js");
 const {
 	isSteamCustomUrl,
 	resolveSteamID64,
 } = require("../../utils/validators.js");
 
 const whitelistRole = process.env.WHITELIST_ROLE;
-const cooldown = createCooldown(10000);
+onAccept("whitelist", async (guild, userId) => {
+	if (!whitelistRole) return "WHITELIST_ROLE isn't set; give the role by hand.";
+	const member = await guild.members.fetch(userId).catch(() => null);
+	if (!member) return "The requester left the server; role not given.";
+	await member.roles.add(whitelistRole);
+	return `Gave <@&${whitelistRole}>.`;
+});
 
 const STATUS_MESSAGE = {
 	false:
@@ -61,6 +70,7 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("whitelist-request")
 		.setDescription("Request to join the whitelist."),
+	cooldown: 10_000,
 
 	async execute(interaction) {
 		if (interaction.member.roles.cache.has(whitelistRole)) {
@@ -87,13 +97,6 @@ module.exports = {
 				flags: MessageFlags.Ephemeral,
 			});
 		}
-		if (cooldown.hit(interaction.user.id)) {
-			return interaction.reply({
-				content: "You are on a cooldown! Try again in a few seconds.",
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-
 		await interaction.showModal(modal);
 	},
 

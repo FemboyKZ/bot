@@ -3,14 +3,13 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
+const { outranks } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("ban")
 		.setDescription("Ban a user")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addUserOption((option) =>
 			option
 				.setName("user")
@@ -25,10 +24,9 @@ module.exports = {
 				.setMaxLength(480)
 				.setRequired(false),
 		),
+	permission: PermissionFlagsBits.BanMembers,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const user = interaction.options.getUser("user");
 		const reason =
 			interaction.options.getString("reason") || "No reason provided";
@@ -42,6 +40,13 @@ module.exports = {
 			.fetch({ user, force: true })
 			.catch(() => null);
 		if (existing) return fail(`User <@${user.id}> is already banned`);
+
+		const member = await interaction.guild.members
+			.fetch(user.id)
+			.catch(() => null);
+		if (member && !outranks(interaction, member)) {
+			return fail(`You can't ban <@${user.id}>, their role is above yours.`);
+		}
 
 		try {
 			await interaction.guild.bans.create(user, {

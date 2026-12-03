@@ -3,7 +3,6 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const antiLink = require("../../schemas/moderation/antiLink.js");
 const { invalidateAntiLink } = require("../../utils/antiLink.js");
@@ -22,7 +21,6 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("anti-link")
 		.setDescription("[Admin] Setup/Disable the anti-link system")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addSubcommand((command) =>
 			command
 				.setName("setup")
@@ -61,10 +59,9 @@ module.exports = {
 						.addChoices(...BYPASS_CHOICES),
 				),
 		),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const guildId = interaction.guild.id;
 		const permissions = interaction.options.getString("permissions");
 		const config = await antiLink.findOne({ Guild: guildId });

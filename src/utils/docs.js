@@ -15,11 +15,6 @@ const guildDoc = (guild) => ({
 	Icon: guild.iconURL() ?? null,
 	Banner: guild.bannerURL() ?? null,
 	Vanity: guild.vanityURLCode ?? null,
-	Channels: guild.channels.cache.map((channel) => channel.id),
-	Emojis: guild.emojis.cache.map((emoji) => emoji.id),
-	Stickers: guild.stickers.cache.map((sticker) => sticker.id),
-	Roles: guild.roles.cache.map((role) => role.id),
-	Members: guild.members.cache.map((member) => member.id),
 });
 
 const channelDoc = (channel) => ({

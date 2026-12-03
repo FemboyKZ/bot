@@ -1,5 +1,8 @@
 const { Events } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
 module.exports = {
@@ -24,10 +27,6 @@ module.exports = {
 				{ name: "Event", value: event.name || "Unknown", inline: false },
 			);
 
-		await channel
-			.send({ embeds: [embed] })
-			.catch((e) =>
-				console.error("GuildScheduledEventUserAdd send failed:", e),
-			);
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

@@ -11,4 +11,6 @@ const invites = new Schema({
 	Created: { type: Date, default: null },
 });
 
+invites.index({ Guild: 1 });
+
 module.exports = model("invites", invites);

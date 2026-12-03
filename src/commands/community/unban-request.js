@@ -8,14 +8,11 @@ const {
 } = require("discord.js");
 const schema = require("../../schemas/baseSystem.js");
 const status = require("../../schemas/requestStatus.js");
-const { createCooldown } = require("../../utils/cooldown.js");
 const { submitRequest, reviewButtons } = require("../../utils/requests.js");
 const {
 	isSteamCustomUrl,
 	resolveSteamID64,
 } = require("../../utils/validators.js");
-
-const cooldown = createCooldown(10000);
 
 const STATUS_MESSAGE = {
 	false: "Unfortunately your unban request has been denied.",
@@ -59,6 +56,7 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("unban-request")
 		.setDescription("Request to get unbanned from the servers"),
+	cooldown: 10_000,
 
 	async execute(interaction) {
 		const [statusData, data] = await Promise.all([
@@ -78,13 +76,6 @@ module.exports = {
 				flags: MessageFlags.Ephemeral,
 			});
 		}
-		if (cooldown.hit(interaction.user.id)) {
-			return interaction.reply({
-				content: "You are on a cooldown! Try again in a few seconds.",
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-
 		await interaction.showModal(modal);
 	},
 

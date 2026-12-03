@@ -3,7 +3,7 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin, roleProblem } = require("../../utils/permissions.js");
+const { roleProblem } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 
 const BATCH_SIZE = 10;
@@ -14,17 +14,15 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("role-all")
 		.setDescription("[Admin] Give a role to everyone in the server")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addRoleOption((option) =>
 			option
 				.setName("role")
 				.setDescription("The role you want to give everyone")
 				.setRequired(true),
 		),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const role = interaction.options.getRole("role");
 		const problem = roleProblem(role);
 		if (problem) {

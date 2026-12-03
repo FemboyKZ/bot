@@ -30,4 +30,6 @@ const automodRules = new Schema({
 	},
 });
 
+automodRules.index({ Guild: 1 });
+
 module.exports = model("automodRules", automodRules);

@@ -3,19 +3,16 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
 const schema = require("../../schemas/reactionRoles.js");
 const { emojiKey } = require("../../utils/emoji.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("role-missing")
-		.setDescription("[Admin] Backfill reaction roles for members who reacted")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+		.setDescription("[Admin] Backfill reaction roles for members who reacted"),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const guild = interaction.guild;
 
 		await interaction.deferReply({ flags: MessageFlags.Ephemeral });

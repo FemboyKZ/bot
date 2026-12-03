@@ -16,19 +16,20 @@ const ALLOWED_FROM = {
 	stop: ["ACTIVE", "EMPTY"],
 };
 
-async function queryServerStatus(gamedigType, ip, port) {
-	try {
-		const state = await GameDig.query({
-			type: gamedigType,
-			host: ip,
-			port: Number(port),
-			socketTimeout: QUERY_TIMEOUT,
-			maxAttempts: 1,
-		});
-		return state.players.length === 0 ? "EMPTY" : "ACTIVE";
-	} catch {
-		return "OFFLINE";
-	}
+// Gamedig state, or null when the server doesn't answer.
+function queryServer(gamedigType, ip, port) {
+	return GameDig.query({
+		type: gamedigType,
+		host: ip,
+		port: Number(port),
+		socketTimeout: QUERY_TIMEOUT,
+		maxAttempts: 1,
+	}).catch(() => null);
+}
+
+function serverStatus(state) {
+	if (!state) return "OFFLINE";
+	return state.players.length === 0 ? "EMPTY" : "ACTIVE";
 }
 
 function spawnAsync(command, args, env) {
@@ -127,13 +128,14 @@ function gameServerCommand({
 	return {
 		data: new SlashCommandBuilder()
 			.setName(`${game}-server`)
-			.setDescription(`[ADMIN] Manage ${label} servers`)
+			.setDescription(`Check or [ADMIN] manage ${label} servers`)
 			.addStringOption((option) =>
 				option
 					.setName("action")
 					.setDescription("Server action")
 					.setRequired(true)
 					.addChoices(
+						{ name: "Status", value: "status" },
 						{ name: "Start", value: "start" },
 						{ name: "Restart", value: "restart" },
 						{ name: "Stop", value: "stop" },
@@ -160,7 +162,9 @@ function gameServerCommand({
 			),
 
 		async execute(interaction) {
-			if (!canManage(interaction)) {
+			const action = interaction.options.getString("action");
+			// Status is read-only, so anyone may check it.
+			if (action !== "status" && !canManage(interaction)) {
 				return interaction.reply({
 					content: "You don't have perms to use this command.",
 					flags: MessageFlags.Ephemeral,
@@ -169,7 +173,6 @@ function gameServerCommand({
 
 			await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-			const action = interaction.options.getString("action");
 			const serverId = interaction.options.getString("server");
 			const force = interaction.options.getBoolean("force") ?? false;
 			const servers =
@@ -180,15 +183,29 @@ function gameServerCommand({
 				});
 			}
 
+			if (action === "status") {
+				const states = await Promise.all(
+					servers.map((s) => queryServer(gamedigType, s.ip, s.port)),
+				);
+				const lines = servers.map((server, i) => {
+					const state = states[i];
+					const info = state
+						? ` · ${state.map || "unknown map"} · ${state.numplayers ?? state.players.length}/${state.maxplayers}`
+						: "";
+					return `**${server.name}** (\`${server.ip}:${server.port}\`): ${serverStatus(state)}${info}`;
+				});
+				return interaction.editReply({
+					embeds: [embed(lines.join("\n").slice(0, 4096))],
+				});
+			}
+
 			const succeeded = [];
 			const failed = [];
 			for (const server of servers) {
 				try {
 					if (!force) {
-						const status = await queryServerStatus(
-							gamedigType,
-							server.ip,
-							server.port,
+						const status = serverStatus(
+							await queryServer(gamedigType, server.ip, server.port),
 						);
 						if (!ALLOWED_FROM[action].includes(status)) {
 							throw new Error(`Cannot ${action} (Status: ${status})`);

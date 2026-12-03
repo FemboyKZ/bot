@@ -1,7 +1,11 @@
-const { Events } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const { Events, AttachmentBuilder } = require("discord.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/messages.js");
+const { transcript } = require("../../../utils/messageLog.js");
 
 module.exports = {
 	name: Events.MessageBulkDelete,
@@ -42,6 +46,16 @@ module.exports = {
 				{ name: "Authors", value: breakdown, inline: false },
 			);
 
-		await auditChannel.send({ embeds: [embed] });
+		// Only cached messages have content to save.
+		const text = transcript(messages.values());
+		const files = text
+			? [
+					new AttachmentBuilder(Buffer.from(text), {
+						name: `bulk-delete-${channel.id}.txt`,
+					}),
+				]
+			: [];
+
+		await sendAudit(auditChannel, { embeds: [embed], files });
 	},
 };

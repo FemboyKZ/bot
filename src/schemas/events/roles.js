@@ -12,4 +12,6 @@ const roles = new Schema({
 	Created: { type: Date, default: null },
 });
 
+roles.index({ Guild: 1 });
+
 module.exports = model("roles", roles);

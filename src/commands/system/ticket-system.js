@@ -11,8 +11,11 @@ const {
 	TextInputBuilder,
 	TextInputStyle,
 	MessageFlags,
+	AttachmentBuilder,
 } = require("discord.js");
 const { requireAdmin } = require("../../utils/permissions.js");
+const { getAuditChannel, sendAudit } = require("../../utils/auditChannel.js");
+const { transcript } = require("../../utils/messageLog.js");
 const {
 	fkzEmbed,
 	fetchBotMessage,
@@ -21,6 +24,21 @@ const {
 const schema = require("../../schemas/baseSystem.js");
 
 const IMAGE = "https://files.femboykz.com/web/images/wide.png?raw=1";
+// Ticket channels are named ticket-<opener id>.
+const TICKET_PREFIX = "ticket-";
+const MAX_TRANSCRIPT_PAGES = 50;
+
+async function fetchAllMessages(channel) {
+	const messages = [];
+	let before;
+	for (let page = 0; page < MAX_TRANSCRIPT_PAGES; page += 1) {
+		const batch = await channel.messages.fetch({ limit: 100, before });
+		messages.push(...batch.values());
+		if (batch.size < 100) break;
+		before = batch.lastKey();
+	}
+	return messages;
+}
 
 const TOPICS = [
 	{ label: "CS:GO / CS2 Server Issues", value: "Subject: Server Issues" },
@@ -148,7 +166,6 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("ticket-system")
 		.setDescription("[Admin] Setup the tickets message and system")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addSubcommand((subcommand) =>
 			subcommand
 				.setName("setup")
@@ -198,10 +215,9 @@ module.exports = {
 				.setName("disable")
 				.setDescription("[Admin] Disable the tickets system"),
 		),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const { guild, options } = interaction;
 		const filter = { Guild: guild.id, ID: "tickets" };
 		const data = await schema.findOne(filter);
@@ -298,7 +314,7 @@ module.exports = {
 			}
 
 			const existing = guild.channels.cache.find(
-				(c) => c.name === `ticket-${user.id}`,
+				(c) => c.name === `${TICKET_PREFIX}${user.id}`,
 			);
 			if (existing) {
 				return interaction.reply({
@@ -311,7 +327,7 @@ module.exports = {
 			const value = (id) => interaction.fields.getTextInputValue(id);
 
 			const channel = await guild.channels.create({
-				name: `ticket-${user.id}`,
+				name: `${TICKET_PREFIX}${user.id}`,
 				type: ChannelType.GuildText,
 				parent: data.Channel,
 			});
@@ -353,13 +369,38 @@ module.exports = {
 			});
 		},
 
-		async "ticket-close"(interaction) {
-			if (!(await requireAdmin(interaction))) return;
+		async "ticket-close"(interaction, client) {
+			const { channel, guild, user } = interaction;
+			const openerId = channel.name.slice(TICKET_PREFIX.length);
+			if (openerId !== user.id && !(await requireAdmin(interaction))) return;
+
 			await interaction.reply({
-				content: "Ticket closed.",
+				content: "Closing ticket...",
 				flags: MessageFlags.Ephemeral,
 			});
-			await interaction.channel.delete();
+
+			const auditChannel = await getAuditChannel(guild, client);
+			if (auditChannel) {
+				const text = transcript(await fetchAllMessages(channel));
+				await sendAudit(auditChannel, {
+					embeds: [
+						fkzEmbed()
+							.setTitle("Ticket Closed")
+							.addFields(
+								{ name: "Ticket", value: channel.name, inline: true },
+								{ name: "Opened By", value: `<@${openerId}>`, inline: true },
+								{ name: "Closed By", value: `${user}`, inline: true },
+							),
+					],
+					files: [
+						new AttachmentBuilder(Buffer.from(text || "(empty)"), {
+							name: `${channel.name}.txt`,
+						}),
+					],
+				});
+			}
+
+			await channel.delete();
 		},
 	},
 };

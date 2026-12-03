@@ -1,6 +1,37 @@
+const { randomUUID } = require("crypto");
 const { Events, InteractionType, MessageFlags } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
+const { requirePermission } = require("../../../utils/permissions.js");
+const { createCooldown } = require("../../../utils/cooldown.js");
+
+const cooldowns = new Map();
+
+// Enforces each command's `permission` and `cooldown` (ms).
+async function runCommand(command, interaction, client) {
+	if (
+		command.permission !== undefined &&
+		!(await requirePermission(interaction, command.permission))
+	) {
+		return;
+	}
+	if (command.cooldown) {
+		const name = command.data.name;
+		if (!cooldowns.has(name)) {
+			cooldowns.set(name, createCooldown(command.cooldown));
+		}
+		if (cooldowns.get(name).hit(interaction.user.id)) {
+			return interaction.reply({
+				content: "You are on a cooldown! Try again in a few seconds.",
+				flags: MessageFlags.Ephemeral,
+			});
+		}
+	}
+	return command.execute(interaction, client);
+}
 
 // Reply without risking InteractionAlreadyReplied:
 // follow up if we've already responded, otherwise reply.
@@ -20,7 +51,7 @@ async function safeReply(interaction, content) {
 function resolveHandler(interaction, client) {
 	if (interaction.isChatInputCommand()) {
 		const command = client.commands.get(interaction.commandName);
-		return command && ((i) => command.execute(i, client));
+		return command && ((i) => runCommand(command, i, client));
 	}
 	if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
 		const handler = client.components.get(interaction.customId.split(":")[0]);
@@ -36,10 +67,12 @@ module.exports = {
 			try {
 				await handler(interaction);
 			} catch (error) {
-				console.error("Error handling interaction:", error);
+				// Shown to the user so a report maps to this log line.
+				const errorId = randomUUID().slice(0, 8);
+				console.error(`[${errorId}] Error handling interaction:`, error);
 				await safeReply(
 					interaction,
-					"There was an error while handling this interaction!",
+					`There was an error while handling this interaction! (error id: \`${errorId}\`)`,
 				);
 			}
 		} else if (interaction.isRepliable()) {
@@ -106,10 +139,6 @@ module.exports = {
 			}
 		}
 
-		try {
-			await channel.send({ embeds: [embed] });
-		} catch (error) {
-			console.error("Error sending interaction log message:", error);
-		}
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

@@ -1,6 +1,8 @@
 const fs = require("fs");
+const { createHash } = require("crypto");
 const path = require("path");
 const { Collection, InteractionContextType } = require("discord.js");
+const botState = require("../schemas/botState.js");
 
 module.exports = (client) => {
 	// Swapped in only at the end so a failed reload keeps the old commands.
@@ -33,6 +35,9 @@ module.exports = (client) => {
 					continue;
 				}
 
+				if (command.permission !== undefined) {
+					command.data.setDefaultMemberPermissions(command.permission);
+				}
 				commands.set(command.data.name, command);
 				for (const [customId, handler] of Object.entries(
 					command.components ?? {},
@@ -60,13 +65,24 @@ module.exports = (client) => {
 		console.log(`Loaded ${commands.size} commands from ${commandsPath}`);
 	};
 
-	client.registerCommands = async () => {
-		await client.application.commands.set(
-			client.commands.map((command) => ({
-				...command.data.toJSON(),
-				contexts: [InteractionContextType.Guild],
-			})),
-		);
+	// Skips the API call if nothing changed; `force` re-registers anyway.
+	client.registerCommands = async ({ force = false } = {}) => {
+		const body = client.commands.map((command) => ({
+			...command.data.toJSON(),
+			contexts: [InteractionContextType.Guild],
+		}));
+		const hash = createHash("sha256")
+			.update(client.application.id)
+			.update(JSON.stringify(body))
+			.digest("hex");
+
+		const state = await botState.findOne();
+		if (!force && state?.CommandsHash === hash) {
+			console.log("Application commands unchanged, not re-registering.");
+			return;
+		}
+		await client.application.commands.set(body);
+		await botState.updateOne({}, { CommandsHash: hash }, { upsert: true });
 		console.log(`Registered ${client.commands.size} application commands.`);
 	};
 };

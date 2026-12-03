@@ -5,14 +5,12 @@ const {
 	ChannelType,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
 const { FKZ_COLOR } = require("../../utils/embeds.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("mc-server-info-embed")
 		.setDescription("[Admin] Posts the embeds for the MC-Server-Info channel")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addChannelOption((option) =>
 			option
 				.setName("channel")
@@ -20,10 +18,9 @@ module.exports = {
 				.addChannelTypes(ChannelType.GuildText)
 				.setRequired(true),
 		),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const channel = interaction.options.getChannel("channel");
 
 		const embedInfo = new EmbedBuilder()

@@ -13,4 +13,6 @@ const threads = new Schema({
 	Created: { type: Date, default: null },
 });
 
+threads.index({ Guild: 1 });
+
 module.exports = model("threads", threads);

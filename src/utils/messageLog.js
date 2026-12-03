@@ -163,6 +163,28 @@ async function lookupDeleteExecutor(message) {
 	return entry?.executorId ?? null;
 }
 
+// Plain-text log of messages, oldest first (bulk deletes, ticket transcripts).
+function transcript(messages) {
+	return [...messages]
+		.filter((m) => !m.partial)
+		.sort((a, b) => a.createdTimestamp - b.createdTimestamp)
+		.map((m) => {
+			const embeds = m.embeds.map((e) =>
+				[
+					e.title,
+					e.description,
+					...e.fields.map((f) => `${f.name}: ${f.value}`),
+				]
+					.filter(Boolean)
+					.join(" | "),
+			);
+			const files = m.attachments.map((a) => a.url);
+			const text = [m.content, ...embeds, ...files].filter(Boolean).join(" ");
+			return `[${m.createdAt.toISOString()}] ${m.author.username} (${m.author.id}): ${text}`;
+		})
+		.join("\n");
+}
+
 // Breaks up ``` in the text so it can't close the block early.
 function codeBlock(text) {
 	return `\`\`\`${text.replace(/```/g, "`\u200b``")}\`\`\``;
@@ -234,4 +256,5 @@ module.exports = {
 	codeBlock,
 	findDeleteExecutor,
 	prepareMediaUpload,
+	transcript,
 };

@@ -1,5 +1,8 @@
 const { Events, AuditLogEvent } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
 // Only actions that have NO dedicated event handler of their own.
@@ -105,10 +108,6 @@ module.exports = {
 			}
 		}
 
-		try {
-			await channel.send({ embeds: [embed] });
-		} catch (error) {
-			console.error("Error in GuildAuditLogEntryCreate event:", error);
-		}
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

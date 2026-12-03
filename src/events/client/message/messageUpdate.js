@@ -1,5 +1,8 @@
 const { Events } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/messages.js");
 const {
 	collectMedia,
@@ -57,6 +60,11 @@ module.exports = {
 						value: `<#${newMessage.channel.id}>`,
 						inline: true,
 					},
+					{
+						name: "Message",
+						value: `[Jump to message](${newMessage.url})`,
+						inline: true,
+					},
 				);
 
 			const replyValue = replyField(reply);
@@ -95,11 +103,7 @@ module.exports = {
 				if (preview) embed.setImage(preview);
 			}
 
-			try {
-				sent = await channel.send({ embeds: [embed], files });
-			} catch (error) {
-				console.error("Error sending MessageUpdate log:", error);
-			}
+			sent = await sendAudit(channel, { embeds: [embed], files });
 		}
 
 		// Persist the re-hosted urls (live as long as the audit message) when the

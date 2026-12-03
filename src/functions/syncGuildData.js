@@ -23,6 +23,16 @@ const {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Ignores subdocument _ids, which a fresh doc never has.
+const comparable = (value) =>
+	JSON.stringify(value ?? null, (key, v) => (key === "_id" ? undefined : v));
+
+function differs(newData, existing) {
+	return Object.keys(newData).some(
+		(key) => comparable(newData[key]) !== comparable(existing[key]),
+	);
+}
+
 // discord.js already queues and waits out 429s itself, so only server errors
 // and network blips are worth retrying here.
 async function withRetry(label, fn, { retries = 3, baseDelay = 1000 } = {}) {
@@ -61,7 +71,7 @@ async function syncData({
 	createNewData,
 	softDelete = null,
 }) {
-	const dbData = await dbCollection.find({ Guild: guildId });
+	const dbData = await dbCollection.find({ Guild: guildId }).lean();
 	const dbMap = new Map(dbData.map((item) => [item[dbKey], item]));
 
 	const bulkOps = [];
@@ -72,12 +82,15 @@ async function syncData({
 		const newData = createNewData(item);
 
 		if (existing) {
-			bulkOps.push({
-				updateOne: {
-					filter: { _id: existing._id },
-					update: { $set: newData },
-				},
-			});
+			// Otherwise every restart rewrites every record.
+			if (differs(newData, existing)) {
+				bulkOps.push({
+					updateOne: {
+						filter: { _id: existing._id },
+						update: { $set: newData },
+					},
+				});
+			}
 			seenIds.add(existing._id.toString());
 		} else {
 			bulkOps.push({ insertOne: { document: newData } });
@@ -333,16 +346,10 @@ module.exports = (client) => {
 	});
 
 	client.syncGuildData = async (guild) => {
-		// Members first: the guild record lists member ids from the cache that
-		// this fetch fills.
-		const members = await client.syncGuildMembers(guild).then(
-			() => null,
-			() => "members",
-		);
-
 		// allSettled so one perm-gated category failing doesn't abort the rest.
 		const tasks = {
 			guild: client.syncGuild(guild),
+			members: client.syncGuildMembers(guild),
 			automod: client.syncGuildAutomodRules(guild),
 			bans: client.syncGuildBans(guild),
 			channels: client.syncGuildChannels(guild),
@@ -356,7 +363,6 @@ module.exports = (client) => {
 		const results = await Promise.allSettled(Object.values(tasks));
 		const failed = results
 			.map((r, i) => (r.status === "rejected" ? labels[i] : null))
-			.concat(members)
 			.filter(Boolean);
 
 		if (failed.length) {

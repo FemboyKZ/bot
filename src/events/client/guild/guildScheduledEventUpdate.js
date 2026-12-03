@@ -1,5 +1,8 @@
 const { Events, GuildScheduledEventStatus } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
 // Mentions and timestamps don't render inside code spans.
@@ -58,8 +61,6 @@ module.exports = {
 			.setFooter({ text: `FKZ • ID: ${newE.id}` })
 			.addFields(changes);
 
-		await channel
-			.send({ embeds: [embed] })
-			.catch((e) => console.error("GuildScheduledEventUpdate send failed:", e));
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

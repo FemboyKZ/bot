@@ -1,5 +1,8 @@
 const { Events, ChannelType } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/channels.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { channelDoc } = require("../../../utils/docs.js");
@@ -40,6 +43,6 @@ module.exports = {
 			.setFooter({ text: `FKZ • ID: ${newChannel.id}` })
 			.addFields(changes);
 
-		await auditChannel.send({ embeds: [embed] });
+		await sendAudit(auditChannel, { embeds: [embed] });
 	},
 };

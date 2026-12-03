@@ -1,5 +1,8 @@
 const { Events } = require("discord.js");
-const { getAuditChannel } = require("../../../utils/auditChannel.js");
+const {
+	getAuditChannel,
+	sendAudit,
+} = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { memberDoc } = require("../../../utils/docs.js");
@@ -63,11 +66,37 @@ module.exports = {
 			});
 		}
 
+		// A partial oldMember has neither value, and the DB doesn't store them.
+		if (!oldMember.partial) {
+			const wasOut = oldMember.isCommunicationDisabled();
+			const isOut = newMember.isCommunicationDisabled();
+			const until = newMember.communicationDisabledUntilTimestamp;
+			if (
+				wasOut !== isOut ||
+				(isOut && until !== oldMember.communicationDisabledUntilTimestamp)
+			) {
+				embed.addFields({
+					name: "Timeout",
+					value: isOut ? `Until <t:${Math.floor(until / 1000)}:f>` : "Removed",
+					inline: false,
+				});
+			}
+			if (oldMember.premiumSinceTimestamp !== newMember.premiumSinceTimestamp) {
+				embed.addFields({
+					name: "Boost",
+					value: newMember.premiumSince
+						? "Started boosting"
+						: "Stopped boosting",
+					inline: false,
+				});
+			}
+		}
+
 		if (!embed.data.fields?.length) return;
 
 		const channel = await getAuditChannel(newMember.guild, client);
 		if (!channel) return;
 
-		await channel.send({ embeds: [embed] });
+		await sendAudit(channel, { embeds: [embed] });
 	},
 };

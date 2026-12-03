@@ -4,7 +4,6 @@ const {
 	ChannelType,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
 const { parseEmbeds } = require("../../utils/embeds.js");
 
 module.exports = {
@@ -29,11 +28,9 @@ module.exports = {
 				.setName("embeds")
 				.setDescription("JSON array of embeds")
 				.setRequired(false),
-		)
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+		),
+	permission: PermissionFlagsBits.Administrator,
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const channel =
 			interaction.options.getChannel("channel") || interaction.channel;
 		const content = interaction.options.getString("content");

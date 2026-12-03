@@ -4,7 +4,6 @@ const {
 	MessageFlags,
 	ActivityType,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const { savePresence } = require("../../utils/presence.js");
 
@@ -12,7 +11,6 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("status")
 		.setDescription("[Admin] Set/Change the bot presence/status")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addStringOption((option) =>
 			option
 				.setName("status")
@@ -33,10 +31,9 @@ module.exports = {
 				)
 				.setRequired(true),
 		),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction, client) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const name = interaction.options.getString("status");
 		const type = interaction.options.getInteger("type");
 

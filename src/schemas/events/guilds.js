@@ -8,11 +8,6 @@ const guilds = new Schema({
 	Icon: { type: String, default: null },
 	Banner: { type: String, default: null },
 	Vanity: { type: String, default: null },
-	Channels: { type: [String], default: [] },
-	Emojis: { type: [String], default: [] },
-	Stickers: { type: [String], default: [] },
-	Roles: { type: [String], default: [] },
-	Members: { type: [String], default: [] },
 });
 
 module.exports = model("guilds", guilds);

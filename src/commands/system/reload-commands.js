@@ -11,8 +11,8 @@ const COMMANDS_PATH = path.join(__dirname, "..");
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("reload-commands")
-		.setDescription("[Owner] Reload all commands")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
+		.setDescription("[Owner] Reload all commands"),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction, client) {
 		const embed = fkzEmbed().setTitle("Reload Bot Commands");
@@ -36,7 +36,7 @@ module.exports = {
 
 		try {
 			client.loadCommands(COMMANDS_PATH);
-			await client.registerCommands();
+			await client.registerCommands({ force: true });
 			embed.setDescription("Commands reloaded successfully!").setColor("Green");
 		} catch (error) {
 			console.error("Reload error:", error);

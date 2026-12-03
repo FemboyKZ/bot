@@ -5,14 +5,12 @@ const {
 	ChannelType,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
 const { FKZ_COLOR, fetchBotMessage } = require("../../utils/embeds.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("servers-embed")
 		.setDescription("[Admin] Posts the embed for the Servers channel")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addChannelOption((option) =>
 			option
 				.setName("channel")
@@ -26,9 +24,9 @@ module.exports = {
 				.setDescription("The message to update with the embed")
 				.setRequired(false),
 		),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
 		const message = interaction.options.getString("message");
 		const channel =
 			interaction.options.getChannel("channel") || interaction.channel;

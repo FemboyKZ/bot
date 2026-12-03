@@ -10,4 +10,6 @@ const stickers = new Schema({
 	Created: { type: Date, default: null },
 });
 
+stickers.index({ Guild: 1 });
+
 module.exports = model("stickers", stickers);

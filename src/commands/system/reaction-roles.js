@@ -4,24 +4,36 @@ const {
 	MessageFlags,
 	resolvePartialEmoji,
 } = require("discord.js");
-const { requireAdmin, roleProblem } = require("../../utils/permissions.js");
+const { roleProblem } = require("../../utils/permissions.js");
 const { emojiKey } = require("../../utils/emoji.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const schema = require("../../schemas/reactionRoles.js");
+
+const MESSAGE_LINK = /channels\/(\d+)\/(\d+)\/(\d+)/;
+
+// A message link anywhere in this server, or a bare id in the current channel.
+async function resolveMessage(interaction, input) {
+	const link = input.match(MESSAGE_LINK);
+	if (link && link[1] !== interaction.guild.id) return null;
+	const channel = link
+		? await interaction.guild.channels.fetch(link[2]).catch(() => null)
+		: interaction.channel;
+	const id = link ? link[3] : input.trim();
+	return (await channel?.messages?.fetch(id).catch(() => null)) ?? null;
+}
 
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("reaction-roles")
 		.setDescription("[Admin] Setup the reaction roles")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addSubcommand((command) =>
 			command
 				.setName("add")
 				.setDescription("Add a reaction role to a message")
 				.addStringOption((option) =>
 					option
-						.setName("message-id")
-						.setDescription("The message to react to")
+						.setName("message")
+						.setDescription("Message link, or ID of a message in this channel")
 						.setRequired(true),
 				)
 				.addStringOption((option) =>
@@ -43,8 +55,8 @@ module.exports = {
 				.setDescription("Remove a reaction role from a message")
 				.addStringOption((option) =>
 					option
-						.setName("message-id")
-						.setDescription("The message to remove the react from")
+						.setName("message")
+						.setDescription("Message link, or ID of a message in this channel")
 						.setRequired(true),
 				)
 				.addStringOption((option) =>
@@ -54,18 +66,22 @@ module.exports = {
 						.setRequired(true),
 				),
 		),
+	permission: PermissionFlagsBits.Administrator,
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
-		const { options, guild, channel } = interaction;
+		const { options, guild } = interaction;
 		const emoji = options.getString("emoji");
 		const reply = (content) =>
 			interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
-		const message = await channel.messages
-			.fetch(options.getString("message-id"))
-			.catch(() => null);
-		if (!message) return reply(`Be sure to get a message from ${channel}`);
+		const message = await resolveMessage(
+			interaction,
+			options.getString("message"),
+		);
+		if (!message) {
+			return reply(
+				"Message not found. Use a message link, or the ID of a message in this channel.",
+			);
+		}
 
 		if (options.getSubcommand() === "add") {
 			const role = options.getRole("role");
@@ -87,7 +103,11 @@ module.exports = {
 				);
 			}
 
-			await schema.create({ ...filter, Channel: channel.id, Role: role.id });
+			await schema.create({
+				...filter,
+				Channel: message.channelId,
+				Role: role.id,
+			});
 			return interaction.reply({
 				embeds: [
 					fkzEmbed().setDescription(

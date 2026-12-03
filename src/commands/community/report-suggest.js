@@ -7,10 +7,7 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const schema = require("../../schemas/baseSystem.js");
-const { createCooldown } = require("../../utils/cooldown.js");
 const { submitRequest } = require("../../utils/requests.js");
-
-const cooldown = createCooldown(10000);
 
 const modal = new ModalBuilder()
 	.setCustomId("modalReport")
@@ -49,6 +46,7 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("report-or-suggest")
 		.setDescription("Report an issue, or suggest an idea/improvement."),
+	cooldown: 10_000,
 
 	async execute(interaction) {
 		const data = await schema.findOne({
@@ -58,13 +56,6 @@ module.exports = {
 		if (!data) {
 			return interaction.reply({
 				content: "The reports/suggestions are currently disabled.",
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-
-		if (cooldown.hit(interaction.user.id)) {
-			return interaction.reply({
-				content: "You are on a cooldown! Try again in a few seconds.",
 				flags: MessageFlags.Ephemeral,
 			});
 		}

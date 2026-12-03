@@ -3,7 +3,6 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const schema = require("../../schemas/baseSystem.js");
 const { invalidateSystem } = require("../../utils/systemConfig.js");
@@ -14,7 +13,6 @@ module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("anti-ghostping")
 		.setDescription("[Admin] Setup the anti-ghostping system")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addSubcommand((command) =>
 			command
 				.setName("setup")
@@ -36,10 +34,9 @@ module.exports = {
 						.setRequired(true),
 				),
 		),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const { options, guild } = interaction;
 		const filter = { Guild: guild.id, ID: "ghostping" };
 		const reply = (content) =>

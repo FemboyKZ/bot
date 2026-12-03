@@ -6,7 +6,6 @@ const {
 	AttachmentBuilder,
 } = require("discord.js");
 const { parseStringPromise } = require("xml2js");
-const { requireAdmin } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 
 // Steam serves 1000 ids per page; cap pages to avoid runaway loops.
@@ -43,7 +42,6 @@ module.exports = {
 		.setDescription(
 			"[Admin] Posts a TXT file with all members of a selected Steam Group",
 		)
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addStringOption((option) =>
 			option
 				.setName("group-url")
@@ -63,10 +61,9 @@ module.exports = {
 				.addChannelTypes(ChannelType.GuildText)
 				.setRequired(false),
 		),
+	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const channel = interaction.options.getChannel("channel");
 		const group = groupName(interaction.options.getString("group-url"));
 		const fileName = (

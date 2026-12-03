@@ -3,14 +3,13 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
+const { outranks } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("kick")
 		.setDescription("Kick a user")
-		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
 		.addUserOption((option) =>
 			option
 				.setName("user")
@@ -25,10 +24,9 @@ module.exports = {
 				.setMaxLength(480)
 				.setRequired(false),
 		),
+	permission: PermissionFlagsBits.KickMembers,
 
 	async execute(interaction) {
-		if (!(await requireAdmin(interaction))) return;
-
 		const user = interaction.options.getUser("user");
 		const reason =
 			interaction.options.getString("reason") || "No reason provided";
@@ -42,6 +40,9 @@ module.exports = {
 			.fetch(user.id)
 			.catch(() => null);
 		if (!member) return fail(`User <@${user.id}> is not in the server`);
+		if (!outranks(interaction, member)) {
+			return fail(`You can't kick <@${user.id}>, their role is above yours.`);
+		}
 
 		try {
 			await member.kick(`Requested by moderator: ${reason}`);

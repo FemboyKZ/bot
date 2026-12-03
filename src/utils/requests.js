@@ -76,6 +76,14 @@ async function submitRequest(
 	});
 }
 
+// Extra work on accept per request type, registered by the request commands.
+// An action may return a note to show on the reviewed request.
+const acceptActions = new Map();
+
+function onAccept(type, action) {
+	acceptActions.set(type, action);
+}
+
 function reviewButton(accepted) {
 	return async (interaction) => {
 		if (!(await requireAdmin(interaction))) return;
@@ -95,9 +103,31 @@ function reviewButton(accepted) {
 			});
 		}
 
+		const notes = [];
+		const action = accepted && acceptActions.get(data.Type);
+		if (action) {
+			const note = await action(interaction.guild, data.User).catch((error) => {
+				console.error(`Accept action for ${data.Type} failed:`, error);
+				return `Accept action failed: ${error.message}`;
+			});
+			if (note) notes.push(note);
+		}
+
+		const verdict = accepted ? "accepted" : "denied";
+		await interaction.client.users
+			.send(
+				data.User,
+				`Your ${data.Type} request in ${interaction.guild.name} has been ${verdict}.`,
+			)
+			.catch(() => notes.push("Couldn't DM the requester."));
+
 		await interaction.update({
-			content: accepted ? "**REQUEST ACCEPTED**" : "**REQUEST DENIED**",
+			content: [
+				`**REQUEST ${verdict.toUpperCase()}** by ${interaction.user}`,
+				...notes,
+			].join("\n"),
 			components: [],
+			allowedMentions: { parse: [] },
 		});
 	};
 }
@@ -107,4 +137,4 @@ const reviewButtons = {
 	"deny-request": reviewButton(false),
 };
 
-module.exports = { submitRequest, reviewButtons };
+module.exports = { submitRequest, reviewButtons, onAccept };

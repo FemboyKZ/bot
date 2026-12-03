@@ -3,6 +3,7 @@ const {
 	GatewayIntentBits,
 	Partials,
 	Collection,
+	Options,
 } = require("discord.js");
 const fs = require("fs");
 const path = require("path");
@@ -10,13 +11,16 @@ const mongoose = require("mongoose");
 
 require("dotenv").config({ quiet: true, debug: false });
 
-require("./utils/handleConsole.js");
+const { flushErrors } = require("./utils/handleConsole.js");
+const { flushAudits } = require("./utils/auditChannel.js");
+const { validateEnv } = require("./utils/env.js");
 
-const { TOKEN, MONGODB_URI } = process.env;
-if (!TOKEN || !MONGODB_URI) {
-	console.error("TOKEN and MONGODB_URI must be set in the environment.");
+const envErrors = validateEnv();
+if (envErrors.length) {
+	console.error(`Invalid environment:\n${envErrors.join("\n")}`);
 	process.exit(1);
 }
+const { TOKEN, MONGODB_URI } = process.env;
 
 mongoose.set("strictQuery", false);
 
@@ -45,6 +49,15 @@ const client = new Client({
 		Partials.User,
 	],
 	presence: { status: "online", activities: [{ name: ":3" }] },
+	// Delete/edit logs need cached messages: 1000 per channel, swept weekly.
+	makeCache: Options.cacheWithLimits({
+		...Options.DefaultMakeCacheSettings,
+		MessageManager: 1000,
+	}),
+	sweepers: {
+		...Options.DefaultSweeperSettings,
+		messages: { interval: 3600, lifetime: 7 * 86400 },
+	},
 });
 
 client.commands = new Collection();
@@ -53,6 +66,8 @@ client.invites = new Collection();
 
 client.gracefulShutdown = async function (code = 0) {
 	try {
+		await flushAudits();
+		await flushErrors();
 		await client.destroy();
 		await mongoose.connection.close();
 		console.log("Shut down cleanly.");

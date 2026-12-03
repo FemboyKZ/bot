@@ -25,7 +25,9 @@ If you wish to help with this feel free to open prs.
 - Databases using MongoDB
 - Slash command handling
 - Event handling
-- Basic crash/error handling
+- Basic crash/error handling, errors forwarded to `LOGS_CHAT_ID`
+- Environment checked at startup (missing/invalid variables)
+- Docker healthcheck; exits for a restart after 5 minutes disconnected
 - Secret variables in .env
 
 ### Auditlogs
@@ -36,11 +38,11 @@ Database(MongoDB) / Discord Embeds, enabled per server with `/audit-logs setup`
 - Automod (rules, actions, enabled/disabled)
 - Bans (bans, unbans)
 - Channels (creation/deletion/update, pins, webhooks)
-- Messages (deletion/edit, reactions)
+- Messages (deletion with who deleted it, edit, bulk deletion with a .txt of the messages, reactions)
 - Emojis (creation/deletion/update)
 - Stickers (creation/deletion/update)
 - Users (update name/nickname/avatar/banner)
-- Members (join/leave, nickname/roles)
+- Members (join with account age, leave with roles and time in server, nickname/roles, timeouts, boosts)
 - Server (settings updates)
 - Scheduled events and stage instances
 - Invites (creation/deletion, uses)
@@ -51,17 +53,16 @@ Database(MongoDB) / Discord Embeds, enabled per server with `/audit-logs setup`
 
 - Anti-Link (setup/disable)
 - Anti-Ghostping (setup/disable)
-- Ban/Unban
-- Kick
-- Mute/Unmute (mute role)
-- Polls
-- Ticket system
+- Ban/Unban, Kick, Mute/Unmute (usable with Ban/Kick/Moderate Members, not only Administrator)
+- Mute with a duration (Discord timeout), or indefinitely with a mute role
+- Polls (native Discord polls)
+- Ticket system (openers can close their ticket, transcript posted to the audit logs)
 - Set bot status
 
 ### Roles
 
-- Reaction-roles (add/remove)
-- Auto-roles (add/remove/list)
+- Reaction-roles (add/remove, by message link or ID)
+- Auto-roles (add/remove/list); rejoining members get their previous roles back
 - Role-all
 - Role-missing (backfill reaction-roles)
 
@@ -76,12 +77,15 @@ Database(MongoDB) / Discord Embeds, enabled per server with `/audit-logs setup`
 
 ### CS2/CS:GO Managment
 
+- Server status for anyone (players, map)
 - Dathost API (restart, start, stop)
 - Remote LinuxGSM or Docker servers over SSH (start, stop, restart)
 
 ### Misc / FKZ Specific
 
 - Log bot joing/leaving guilds
-- Whitelist system (setup/disable, requests, status check, responses)
+- Whitelist system (setup/disable, requests, status check, responses, role given on accept)
 - Unban system (setup/disable, requests)
+- Requesters get a DM when reviewed; `/request-reset` lets someone request again
+- Console logs in `logs/`, kept for `LOG_RETENTION_DAYS` (default 30)
 - Command for fetching members of a Steam Group and writing it in a TXT file
