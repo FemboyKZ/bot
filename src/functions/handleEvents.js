@@ -24,9 +24,17 @@ module.exports = (client) => {
 				continue;
 			}
 
+			// Fit the emitted args to the handler's parameters so client always lands last:
+			// emitters may pass extra args or fewer.
+			const argCount = Math.max(event.execute.length - 1, 0);
 			const listener = (...args) =>
 				Promise.resolve()
-					.then(() => event.execute(...args, client))
+					.then(() =>
+						event.execute(
+							...Array.from({ length: argCount }, (_, i) => args[i]),
+							client,
+						),
+					)
 					.catch((error) =>
 						console.error(`Error in "${event.name}" handler:`, error),
 					);
