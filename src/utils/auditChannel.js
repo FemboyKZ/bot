@@ -22,9 +22,9 @@ async function getAuditChannel(guild, client) {
 	const data = await getSystem(guild.id, "audit-logs");
 	if (!data?.Channel) return null;
 	const channel = client.channels.cache.get(data.Channel) ?? null;
-	// Warn once; logs would otherwise vanish silently.
-	if (!channel && !warnedMissing.has(guild.id)) {
-		warnedMissing.add(guild.id);
+	// Warn once per missing channel; logs would otherwise vanish silently.
+	if (!channel && !warnedMissing.has(data.Channel)) {
+		warnedMissing.add(data.Channel);
 		const text = `Audit log channel ${data.Channel} in ${guild.name} (${guild.id}) is gone; run /audit-logs setup again.`;
 		console.warn(text);
 		await getBotLogChannel(client)
@@ -41,7 +41,8 @@ function getBotLogChannel(client) {
 }
 
 // Embed-only payloads are batched for a second so bursts stay under rate
-// limits; payloads with files go out at once. Never throws.
+// limits and resolve to null; payloads with files go out at once and resolve
+// to the sent message (null on failure). Never throws.
 async function sendAudit(channel, payload) {
 	if (!channel) return null;
 	if (!payload.files?.length) {

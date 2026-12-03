@@ -6,11 +6,12 @@ const {
 } = require("discord.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const { savePresence } = require("../../utils/presence.js");
+const { requireOwner } = require("../../utils/permissions.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
 		.setName("status")
-		.setDescription("[Admin] Set/Change the bot presence/status")
+		.setDescription("[Owner] Set/Change the bot presence/status")
 		.addStringOption((option) =>
 			option
 				.setName("status")
@@ -34,6 +35,7 @@ module.exports = {
 	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction, client) {
+		if (!(await requireOwner(interaction))) return;
 		const name = interaction.options.getString("status");
 		const type = interaction.options.getInteger("type");
 

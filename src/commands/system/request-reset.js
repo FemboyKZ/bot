@@ -31,6 +31,7 @@ module.exports = {
 		const user = interaction.options.getUser("user");
 		const type = interaction.options.getString("type");
 		const { deletedCount } = await status.deleteOne({
+			Guild: interaction.guild.id,
 			User: user.id,
 			Type: type,
 		});

@@ -6,8 +6,7 @@ const {
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/automodRules.js");
 const { automodRuleDoc } = require("../../../utils/docs.js");
-
-const show = (value) => `\`${String(value || "None").slice(0, 480)}\``;
+const { changeField } = require("../../../utils/fields.js");
 const actions = (doc) => doc.Actions.map((a) => a.Type).join(", ");
 
 module.exports = {
@@ -27,12 +26,8 @@ module.exports = {
 			["Trigger", (d) => d.Triggers[0]?.Type],
 			["Actions", actions],
 		]
-			.filter(([, get]) => get(prev) !== get(next))
-			.map(([name, get]) => ({
-				name,
-				value: `${show(get(prev))}  →  ${show(get(next))}`,
-				inline: false,
-			}));
+			.map(([name, get]) => changeField(name, get(prev), get(next)))
+			.filter(Boolean);
 		if (!changes.length) return;
 
 		const channel = await getAuditChannel(newRule.guild, client);

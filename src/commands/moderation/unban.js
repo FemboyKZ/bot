@@ -4,6 +4,7 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
+const { modReason, REASON_MAX } = require("../../utils/permissions.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -19,8 +20,7 @@ module.exports = {
 			option
 				.setName("reason")
 				.setDescription("Reason for the unban")
-				// 512 audit-log limit minus the "Requested by moderator: " prefix.
-				.setMaxLength(480)
+				.setMaxLength(REASON_MAX)
 				.setRequired(false),
 		),
 	permission: PermissionFlagsBits.BanMembers,
@@ -41,10 +41,7 @@ module.exports = {
 		if (!existing) return fail(`User <@${user.id}> is not currently banned`);
 
 		try {
-			await interaction.guild.bans.remove(
-				user,
-				`Requested by moderator: ${reason}`,
-			);
+			await interaction.guild.bans.remove(user, modReason(interaction, reason));
 		} catch (error) {
 			console.error("Failed to unban user:", error);
 			return fail(`Failed to unban <@${user.id}>`);

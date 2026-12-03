@@ -3,7 +3,11 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { outranks } = require("../../utils/permissions.js");
+const {
+	outranks,
+	modReason,
+	REASON_MAX,
+} = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 
 module.exports = {
@@ -20,8 +24,7 @@ module.exports = {
 			option
 				.setName("reason")
 				.setDescription("Reason for the kick")
-				// 512 audit-log limit minus the "Requested by moderator: " prefix.
-				.setMaxLength(480)
+				.setMaxLength(REASON_MAX)
 				.setRequired(false),
 		),
 	permission: PermissionFlagsBits.KickMembers,
@@ -45,7 +48,7 @@ module.exports = {
 		}
 
 		try {
-			await member.kick(`Requested by moderator: ${reason}`);
+			await member.kick(modReason(interaction, reason));
 		} catch (error) {
 			console.error("Failed to kick user:", error);
 			return fail(`Failed to kick <@${user.id}>`);

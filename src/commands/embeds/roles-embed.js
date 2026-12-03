@@ -1,11 +1,10 @@
 const {
 	SlashCommandBuilder,
-	EmbedBuilder,
 	PermissionFlagsBits,
 	ChannelType,
 	MessageFlags,
 } = require("discord.js");
-const { FKZ_COLOR } = require("../../utils/embeds.js");
+const { fkzEmbed, FKZ_BANNER } = require("../../utils/embeds.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -23,20 +22,17 @@ module.exports = {
 	async execute(interaction) {
 		const channel = interaction.options.getChannel("channel");
 
-		const embedBanner = new EmbedBuilder()
+		const embedBanner = fkzEmbed({ timestamp: false })
 			.setTitle("**FKZ Roles**")
-			.setColor(FKZ_COLOR)
 			.setImage("https://files.femboykz.com/web/images/roles-banner.png?raw=1");
-		const embedInfo = new EmbedBuilder()
-			.setColor(FKZ_COLOR)
-			.setImage("https://files.femboykz.com/web/images/wide.png?raw=1")
+		const embedInfo = fkzEmbed({ timestamp: false })
+			.setImage(FKZ_BANNER)
 			.setDescription(
 				"All the roles that affect the members on the Discord server and what they do. (*Excluding self-roles!*)\n\nRoles marked with [*AutoRole*] are the default roles given to members automatically by bots once they have accepted the server rules.\n\nCheck out our self-roles, these are roles which can be removed/added by members themselves below, by reacting to the messages with the predetermined reacts.\n\nSome members have also been granted personal roles which are not listed here, do not ask for one.",
 			);
-		const embedStaff = new EmbedBuilder()
+		const embedStaff = fkzEmbed({ timestamp: false })
 			.setTitle("**Staff Roles**")
-			.setColor(FKZ_COLOR)
-			.setImage("https://files.femboykz.com/web/images/wide.png?raw=1")
+			.setImage(FKZ_BANNER)
 			.addFields([
 				{
 					name: "The Owner(s) of the Servers",
@@ -59,10 +55,9 @@ module.exports = {
 					inline: false,
 				},
 			]);
-		const embedSupport = new EmbedBuilder()
+		const embedSupport = fkzEmbed({ timestamp: false })
 			.setTitle("**Supporter Roles**")
-			.setColor(FKZ_COLOR)
-			.setImage("https://files.femboykz.com/web/images/wide.png?raw=1")
+			.setImage(FKZ_BANNER)
 			.addFields([
 				{
 					name: "Server Booster",
@@ -75,10 +70,9 @@ module.exports = {
 					inline: true,
 				},
 			]);
-		const embedMember = new EmbedBuilder()
+		const embedMember = fkzEmbed({ timestamp: false })
 			.setTitle("**Member Roles**")
-			.setColor(FKZ_COLOR)
-			.setImage("https://files.femboykz.com/web/images/wide.png?raw=1")
+			.setImage(FKZ_BANNER)
 			.addFields([
 				{
 					name: "Whitelisted members",
@@ -91,10 +85,9 @@ module.exports = {
 					inline: true,
 				},
 			]);
-		const embedSpecial = new EmbedBuilder()
+		const embedSpecial = fkzEmbed({ timestamp: false })
 			.setTitle("**Special Roles**")
-			.setColor(FKZ_COLOR)
-			.setImage("https://files.femboykz.com/web/images/wide.png?raw=1")
+			.setImage(FKZ_BANNER)
 			.addFields([
 				{
 					name: "Cool people & Friends",
@@ -107,10 +100,9 @@ module.exports = {
 					inline: true,
 				},
 			]);
-		const embedOld = new EmbedBuilder()
+		const embedOld = fkzEmbed({ timestamp: false })
 			.setTitle("**Old & Removed Roles**")
-			.setColor(FKZ_COLOR)
-			.setImage("https://files.femboykz.com/web/images/wide.png?raw=1")
+			.setImage(FKZ_BANNER)
 			.addFields([
 				{
 					name: "Members that were on the old whitelist(s)",

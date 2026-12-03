@@ -5,8 +5,10 @@ const {
 } = require("discord.js");
 const path = require("path");
 const { fkzEmbed } = require("../../utils/embeds.js");
+const { requireOwner } = require("../../utils/permissions.js");
 
-const COMMANDS_PATH = path.join(__dirname, "..");
+// Trailing separator so a sibling like commands-old/ isn't matched.
+const COMMANDS_PATH = path.join(__dirname, "..") + path.sep;
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -15,17 +17,8 @@ module.exports = {
 	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction, client) {
+		if (!(await requireOwner(interaction))) return;
 		const embed = fkzEmbed().setTitle("Reload Bot Commands");
-
-		if (interaction.user.id !== process.env.OWNER_ID) {
-			embed
-				.setDescription("This command is restricted to the bot owner!")
-				.setColor("Red");
-			return interaction.reply({
-				embeds: [embed],
-				flags: MessageFlags.Ephemeral,
-			});
-		}
 
 		await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 

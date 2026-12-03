@@ -1,4 +1,4 @@
-const { Collection, Events } = require("discord.js");
+const { Events, PermissionFlagsBits } = require("discord.js");
 const autoroles = require("../../../schemas/autoRoles.js");
 const mutes = require("../../../schemas/moderation/mutes.js");
 const muteRoles = require("../../../schemas/moderation/muteRoles.js");
@@ -10,21 +10,21 @@ const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { memberDoc } = require("../../../utils/docs.js");
 const { roleProblem } = require("../../../utils/permissions.js");
+const { joinLimited } = require("../../../utils/fields.js");
+const { findUsedInvite } = require("../../../utils/invites.js");
 
-async function findUsedInvite(guild, client) {
-	try {
-		const invites = await guild.invites.fetch();
-		const cached = client.invites.get(guild.id) ?? new Collection();
-		client.invites.set(
-			guild.id,
-			new Collection(invites.map((i) => [i.code, i.uses])),
-		);
-		return invites.find((i) => i.uses > (cached.get(i.code) ?? 0)) ?? null;
-	} catch (error) {
-		console.error("Failed to fetch invites (missing ManageGuild?):", error);
-		return null;
-	}
-}
+// Never handed back on rejoin: a kicked or banned moderator must not regain
+// these just by coming back.
+const ELEVATED = [
+	PermissionFlagsBits.Administrator,
+	PermissionFlagsBits.ManageGuild,
+	PermissionFlagsBits.ManageRoles,
+	PermissionFlagsBits.ManageChannels,
+	PermissionFlagsBits.ManageMessages,
+	PermissionFlagsBits.BanMembers,
+	PermissionFlagsBits.KickMembers,
+	PermissionFlagsBits.ModerateMembers,
+];
 
 const NEW_ACCOUNT_DAYS = 7;
 
@@ -42,7 +42,9 @@ module.exports = {
 		]);
 		const restored = (previous?.Roles ?? [])
 			.map((id) => guild.roles.cache.get(id))
-			.filter((role) => role && !roleProblem(role));
+			.filter(
+				(role) => role && !roleProblem(role) && !role.permissions.any(ELEVATED),
+			);
 		const roleIds = new Set([
 			...(autoroleData?.Roles ?? []),
 			...restored.map((role) => role.id),
@@ -58,7 +60,7 @@ module.exports = {
 				.catch((e) => console.error("Failed to give roles on join:", e));
 		}
 
-		const invite = await findUsedInvite(guild, client);
+		const invite = await findUsedInvite(guild);
 
 		// memberDoc resets Left/LeftAt, so a returning member is re-flagged.
 		await logs.updateOne(
@@ -95,7 +97,7 @@ module.exports = {
 				},
 				{
 					name: "Roles Restored",
-					value: restored.join(", ").slice(0, 1024) || "None",
+					value: joinLimited(restored) || "None",
 					inline: false,
 				},
 				{

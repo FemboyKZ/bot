@@ -6,8 +6,7 @@ const {
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/stickers.js");
 const { stickerDoc } = require("../../../utils/docs.js");
-
-const show = (value) => `\`${String(value ?? "none").slice(0, 480)}\``;
+const { changeField } = require("../../../utils/fields.js");
 
 module.exports = {
 	name: Events.GuildStickerUpdate,
@@ -24,12 +23,8 @@ module.exports = {
 			["Tags", "tags"],
 			["Available", "available"],
 		]
-			.filter(([, key]) => oldSticker[key] !== newSticker[key])
-			.map(([name, key]) => ({
-				name,
-				value: `${show(oldSticker[key])} → ${show(newSticker[key])}`,
-				inline: false,
-			}));
+			.map(([name, key]) => changeField(name, oldSticker[key], newSticker[key]))
+			.filter(Boolean);
 		if (!changes.length) return;
 
 		const channel = await getAuditChannel(newSticker.guild, client);

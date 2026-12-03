@@ -13,13 +13,13 @@ module.exports = {
 		.addStringOption((option) =>
 			option
 				.setName("message")
-				.setDescription("ID of the message to edit")
+				.setDescription("Link or ID of the message to edit")
 				.setRequired(true),
 		)
 		.addChannelOption((option) =>
 			option
 				.setName("channel")
-				.setDescription("Channel where the message is located")
+				.setDescription("Channel of the message, when given by ID")
 				.addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
 				.setRequired(false),
 		)
@@ -56,7 +56,11 @@ module.exports = {
 		}
 		if (!Object.keys(payload).length) return reply("No changes specified!");
 
-		const { message: target, error } = await fetchBotMessage(channel, message);
+		const { message: target, error } = await fetchBotMessage(
+			interaction.guild,
+			channel,
+			message,
+		);
 		if (error) return reply(error);
 
 		try {

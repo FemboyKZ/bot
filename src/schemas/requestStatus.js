@@ -1,6 +1,7 @@
 const { model, Schema } = require("mongoose");
 
 const requestStatus = new Schema({
+	Guild: { type: String, default: null }, // null: legacy record, guild not found
 	User: { type: String, required: true },
 	Type: { type: String, required: true },
 	Message: { type: String, required: true },
@@ -10,6 +11,6 @@ const requestStatus = new Schema({
 	Reviewed: { type: Date, default: null },
 });
 
-requestStatus.index({ User: 1, Type: 1 }, { unique: true });
+requestStatus.index({ Guild: 1, User: 1, Type: 1 }, { unique: true });
 
 module.exports = model("requestStatus", requestStatus);

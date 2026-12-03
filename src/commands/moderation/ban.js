@@ -3,7 +3,11 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { outranks } = require("../../utils/permissions.js");
+const {
+	outranks,
+	modReason,
+	REASON_MAX,
+} = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 
 module.exports = {
@@ -20,8 +24,7 @@ module.exports = {
 			option
 				.setName("reason")
 				.setDescription("Reason for the ban")
-				// 512 audit-log limit minus the "Requested by moderator: " prefix.
-				.setMaxLength(480)
+				.setMaxLength(REASON_MAX)
 				.setRequired(false),
 		),
 	permission: PermissionFlagsBits.BanMembers,
@@ -50,7 +53,7 @@ module.exports = {
 
 		try {
 			await interaction.guild.bans.create(user, {
-				reason: `Requested by moderator: ${reason}`,
+				reason: modReason(interaction, reason),
 			});
 		} catch (error) {
 			console.error("Failed to ban user:", error);

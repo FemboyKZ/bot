@@ -5,6 +5,7 @@ const {
 } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/messages.js");
 const {
+	MAX_LOGGED_LENGTH,
 	collectMedia,
 	mediaUrls,
 	previewImageUrl,
@@ -32,7 +33,7 @@ module.exports = {
 
 		const media = collectMedia(message);
 		const reply = await resolveReply(message);
-		const tooLong = message.content.length > 512;
+		const tooLong = message.content.length > MAX_LOGGED_LENGTH;
 
 		let sent = null;
 		const channel = await getAuditChannel(message.guild, client);
@@ -104,17 +105,16 @@ module.exports = {
 			sent = await sendAudit(channel, { embeds: [embed], files });
 		}
 
-		// Persist the re-hosted urls (live as long as the audit message) when the
-		// upload succeeded; otherwise fall back to the original CDN urls.
-		const images = sent?.attachments.size
-			? [...sent.attachments.values()].map((a) => a.url)
-			: mediaUrls(message);
-
 		// Edits store previous versions; the final text is pushed here.
 		await logs.updateOne(
 			{ Guild: message.guild.id, Message: message.id },
 			{
-				$set: { Images: images, Deleted: new Date() },
+				// File urls expire, so the audit message is the lasting copy.
+				$set: {
+					Images: mediaUrls(message),
+					Archive: sent?.attachments.size ? sent.url : null,
+					Deleted: new Date(),
+				},
 				$push: {
 					Content: tooLong
 						? "Deleted Message Too long to Log."

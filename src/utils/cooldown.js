@@ -3,7 +3,7 @@
  *
  * @param {number} ms cooldown window in milliseconds
  */
-function createCooldown(ms = 10000) {
+function createCooldown(ms) {
 	const users = new Set();
 	return {
 		/** @returns {boolean} true if the user is on cooldown (caller should bail) */

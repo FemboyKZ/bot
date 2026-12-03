@@ -52,7 +52,9 @@ module.exports = {
 				return interaction.reply({
 					embeds: [
 						fkzEmbed().setDescription(
-							"The anti-ghostping system has been set up.",
+							guild.members.me.permissions.has(PermissionFlagsBits.ViewAuditLog)
+								? "The anti-ghostping system has been set up."
+								: "The anti-ghostping system has been set up, but I need **View Audit Log** to tell ghost pings from moderator deletes; until then none are reported.",
 						),
 					],
 					flags: MessageFlags.Ephemeral,
@@ -60,7 +62,7 @@ module.exports = {
 			}
 
 			case "disable": {
-				const { deletedCount } = await schema.deleteMany(filter);
+				const { deletedCount } = await schema.deleteOne(filter);
 				invalidateSystem(guild.id, "ghostping");
 				if (!deletedCount) {
 					return reply("The anti-ghostping system has not yet been set up.");

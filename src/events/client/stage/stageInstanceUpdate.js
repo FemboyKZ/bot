@@ -4,12 +4,18 @@ const {
 	sendAudit,
 } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
+const { changeField } = require("../../../utils/fields.js");
 
 module.exports = {
 	name: Events.StageInstanceUpdate,
 	async execute(oldStageInstance, newStageInstance, client) {
 		if (!newStageInstance?.guild) return;
-		if (oldStageInstance?.topic === newStageInstance.topic) return;
+		const topic = changeField(
+			"Topic",
+			oldStageInstance?.topic,
+			newStageInstance.topic,
+		);
+		if (!topic) return;
 
 		const channel = await getAuditChannel(newStageInstance.guild, client);
 		if (!channel) return;
@@ -25,11 +31,7 @@ module.exports = {
 						: "Unknown",
 					inline: false,
 				},
-				{
-					name: "Topic",
-					value: `\`${(oldStageInstance?.topic || "none").slice(0, 480)}\` → \`${(newStageInstance.topic || "none").slice(0, 480)}\``,
-					inline: false,
-				},
+				topic,
 			);
 
 		await sendAudit(channel, { embeds: [embed] });

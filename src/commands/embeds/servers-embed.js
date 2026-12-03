@@ -1,11 +1,14 @@
 const {
 	SlashCommandBuilder,
-	EmbedBuilder,
 	PermissionFlagsBits,
 	ChannelType,
 	MessageFlags,
 } = require("discord.js");
-const { FKZ_COLOR, fetchBotMessage } = require("../../utils/embeds.js");
+const {
+	fkzEmbed,
+	fetchBotMessage,
+	FKZ_BANNER,
+} = require("../../utils/embeds.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -21,7 +24,7 @@ module.exports = {
 		.addStringOption((option) =>
 			option
 				.setName("message")
-				.setDescription("The message to update with the embed")
+				.setDescription("Link or ID of the message to update with the embed")
 				.setRequired(false),
 		),
 	permission: PermissionFlagsBits.Administrator,
@@ -59,10 +62,9 @@ module.exports = {
 		const cs2KZsa = "sa.femboykz.com:25126";
 		const cs2KZza = "za.femboykz.com:26518";
 
-		const embedCSGO = new EmbedBuilder()
+		const embedCSGO = fkzEmbed({ timestamp: false })
 			.setTitle("**CS:GO Servers**")
-			.setColor(FKZ_COLOR)
-			.setImage("https://files.femboykz.com/web/images/wide.png?raw=1")
+			.setImage(FKZ_BANNER)
 			.addFields([
 				{
 					name: "Whitelist Servers",
@@ -131,10 +133,9 @@ module.exports = {
 				},
 			]);
 
-		const embedCS2 = new EmbedBuilder()
+		const embedCS2 = fkzEmbed({ timestamp: false })
 			.setTitle("**CS2 Servers**")
-			.setColor(FKZ_COLOR)
-			.setImage("https://files.femboykz.com/web/images/wide.png?raw=1")
+			.setImage(FKZ_BANNER)
 			.addFields([
 				{
 					name: "Whitelist Servers",
@@ -258,8 +259,10 @@ module.exports = {
 				},
 			]);
 
+		let sent;
 		if (message) {
 			const { message: target, error } = await fetchBotMessage(
+				interaction.guild,
 				channel,
 				message,
 			);
@@ -269,14 +272,14 @@ module.exports = {
 					flags: MessageFlags.Ephemeral,
 				});
 			}
-			await target.edit({ embeds: [embedCSGO, embedCS2] });
+			sent = await target.edit({ embeds: [embedCSGO, embedCS2] });
 		} else {
-			await channel.send({
+			sent = await channel.send({
 				embeds: [embedCSGO, embedCS2],
 			});
 		}
 		await interaction.reply({
-			content: `The embeds have been ${message ? "updated" : "posted"} in ${channel}.`,
+			content: `The embeds have been ${message ? "updated" : "posted"} in ${sent.channel}.`,
 			flags: MessageFlags.Ephemeral,
 		});
 	},

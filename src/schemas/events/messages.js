@@ -7,7 +7,8 @@ const messages = new Schema({
 	Channel: { type: String, default: null },
 	Message: { type: String, unique: true, required: true }, // ID
 	Content: { type: Array, default: [] }, // store each version of msg, only 1 if deleted
-	Images: { type: Array, default: [] }, // media URLs (attachments + stickers)
+	Images: { type: Array, default: [] }, // media URLs (attachments + stickers); signed, expire ~24h
+	Archive: { type: String, default: null }, // link to the audit log message holding re-hosted media
 	ReplyTo: { type: String, default: null }, // message ID this msg replied to
 	ReplyToUser: { type: String, default: null }, // user ID this msg replied to
 	Created: { type: Date, default: null },

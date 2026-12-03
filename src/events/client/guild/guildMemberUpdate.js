@@ -6,13 +6,19 @@ const {
 const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { memberDoc } = require("../../../utils/docs.js");
+const { changeField, joinLimited } = require("../../../utils/fields.js");
+const mutes = require("../../../schemas/moderation/mutes.js");
+const muteRoles = require("../../../schemas/moderation/muteRoles.js");
 
-const show = (value) => `\`${(value ?? "none").slice(0, 480)}\``;
-const roleList = (ids) =>
-	ids
-		.map((id) => `<@&${id}>`)
-		.join(", ")
-		.slice(0, 1024);
+const roleList = (ids) => joinLimited(ids.map((id) => `<@&${id}>`));
+
+// Taking the mute role off by hand ends the mute, or a rejoin would re-add it.
+async function clearMuteIfUnmuted(member, removedRoleIds) {
+	const muteRole = await muteRoles.findOne({ Guild: member.guild.id });
+	if (muteRole && removedRoleIds.includes(muteRole.Role)) {
+		await mutes.deleteOne({ Guild: member.guild.id, User: member.id });
+	}
+}
 
 module.exports = {
 	name: Events.GuildMemberUpdate,
@@ -41,16 +47,13 @@ module.exports = {
 			["Nickname", "Nickname"],
 			["Displayname", "Display Name"],
 		]) {
-			if (prev[field] === next[field]) continue;
-			embed.addFields({
-				name,
-				value: `${show(prev[field])} → ${show(next[field])}`,
-				inline: false,
-			});
+			const change = changeField(name, prev[field], next[field]);
+			if (change) embed.addFields(change);
 		}
 
 		const added = next.Roles.filter((id) => !prev.Roles.includes(id));
 		const removed = prev.Roles.filter((id) => !next.Roles.includes(id));
+		if (removed.length) await clearMuteIfUnmuted(newMember, removed);
 		if (added.length) {
 			embed.addFields({
 				name: "Roles Added",

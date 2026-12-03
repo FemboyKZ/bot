@@ -4,15 +4,13 @@ const {
 	TextInputBuilder,
 	TextInputStyle,
 	ActionRowBuilder,
-	MessageFlags,
 } = require("discord.js");
-const schema = require("../../schemas/baseSystem.js");
-const status = require("../../schemas/requestStatus.js");
-const { submitRequest, reviewButtons } = require("../../utils/requests.js");
 const {
-	isSteamCustomUrl,
-	resolveSteamID64,
-} = require("../../utils/validators.js");
+	showRequestForm,
+	readSteamId,
+	submitRequest,
+	reviewButtons,
+} = require("../../utils/requests.js");
 
 const STATUS_MESSAGE = {
 	false: "Unfortunately your unban request has been denied.",
@@ -58,40 +56,20 @@ module.exports = {
 		.setDescription("Request to get unbanned from the servers"),
 	cooldown: 10_000,
 
-	async execute(interaction) {
-		const [statusData, data] = await Promise.all([
-			status.findOne({ User: interaction.user.id, Type: "unban" }),
-			schema.findOne({ Guild: interaction.guild.id, ID: "unban" }),
-		]);
-
-		if (statusData) {
-			return interaction.reply({
-				content: STATUS_MESSAGE[statusData.Status],
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-		if (!data) {
-			return interaction.reply({
-				content: "The unban requests are currently disabled.",
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-		await interaction.showModal(modal);
+	execute(interaction) {
+		return showRequestForm(interaction, {
+			type: "unban",
+			modal,
+			disabled: "The unban requests are currently disabled.",
+			statusMessages: STATUS_MESSAGE,
+		});
 	},
 
 	components: {
 		...reviewButtons,
 		async modalUnban(interaction) {
-			const steam = interaction.fields.getTextInputValue("steamUnban");
-			const steamId = resolveSteamID64(steam);
-			if (!steamId) {
-				return interaction.reply({
-					content: isSteamCustomUrl(steam)
-						? "Please enter a valid SteamID or Profile URL, not a custom URL."
-						: "Please enter a valid SteamID or Profile URL",
-					flags: MessageFlags.Ephemeral,
-				});
-			}
+			const steamId = await readSteamId(interaction, "steamUnban");
+			if (!steamId) return;
 
 			await submitRequest(interaction, {
 				type: "unban",

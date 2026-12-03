@@ -38,8 +38,12 @@ module.exports = {
 			...members.filter((m) => !m.roles.cache.has(role.id)).values(),
 		];
 
+		// Large guilds can outlast the 15-minute interaction token.
 		const progress = (text) =>
-			interaction.editReply({ embeds: [fkzEmbed().setDescription(text)] });
+			interaction.editReply({ embeds: [fkzEmbed().setDescription(text)] }).then(
+				() => true,
+				() => false,
+			);
 		await progress(`Giving ${missing.length} members the ${role} role...`);
 
 		let added = 0;
@@ -54,8 +58,13 @@ module.exports = {
 			}
 		}
 
-		await progress(
-			`Done. ${added} of ${missing.length} members without the role now have ${role}.`,
-		);
+		const done = `Done. ${added} of ${missing.length} members without the role now have ${role}.`;
+		if (!(await progress(done))) {
+			await interaction.channel.send({
+				content: `${interaction.user}`,
+				embeds: [fkzEmbed().setDescription(done)],
+				allowedMentions: { users: [interaction.user.id] },
+			});
+		}
 	},
 };

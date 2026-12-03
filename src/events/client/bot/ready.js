@@ -16,7 +16,7 @@ module.exports = {
 		);
 
 		startHeartbeat(client);
-		await runMigrations();
+		await runMigrations(client);
 
 		try {
 			await client.registerCommands();

@@ -6,21 +6,8 @@ const {
 } = require("discord.js");
 const { roleProblem } = require("../../utils/permissions.js");
 const { emojiKey } = require("../../utils/emoji.js");
-const { fkzEmbed } = require("../../utils/embeds.js");
+const { fkzEmbed, resolveMessage } = require("../../utils/embeds.js");
 const schema = require("../../schemas/reactionRoles.js");
-
-const MESSAGE_LINK = /channels\/(\d+)\/(\d+)\/(\d+)/;
-
-// A message link anywhere in this server, or a bare id in the current channel.
-async function resolveMessage(interaction, input) {
-	const link = input.match(MESSAGE_LINK);
-	if (link && link[1] !== interaction.guild.id) return null;
-	const channel = link
-		? await interaction.guild.channels.fetch(link[2]).catch(() => null)
-		: interaction.channel;
-	const id = link ? link[3] : input.trim();
-	return (await channel?.messages?.fetch(id).catch(() => null)) ?? null;
-}
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -74,7 +61,8 @@ module.exports = {
 			interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
 		const message = await resolveMessage(
-			interaction,
+			guild,
+			interaction.channel,
 			options.getString("message"),
 		);
 		if (!message) {
@@ -118,12 +106,18 @@ module.exports = {
 			});
 		}
 
-		const { deletedCount } = await schema.deleteMany({
+		const key = emojiKey(resolvePartialEmoji(emoji));
+		const { deletedCount } = await schema.deleteOne({
 			Guild: guild.id,
 			Message: message.id,
-			Emoji: emojiKey(resolvePartialEmoji(emoji)),
+			Emoji: key,
 		});
 		if (!deletedCount) return reply("That reaction role doesn't exist");
+		// Its reaction would invite reacts that no longer do anything.
+		await message.reactions.cache
+			.find((r) => emojiKey(r.emoji) === key)
+			?.users.remove(interaction.client.user)
+			.catch(() => {});
 		await interaction.reply({
 			embeds: [
 				fkzEmbed().setDescription(

@@ -4,30 +4,66 @@ const {
 	ButtonStyle,
 	MessageFlags,
 } = require("discord.js");
-const schema = require("../schemas/baseSystem.js");
 const status = require("../schemas/requestStatus.js");
-const { fkzEmbed } = require("./embeds.js");
+const { fkzEmbed, FKZ_BANNER } = require("./embeds.js");
 const { requireAdmin } = require("./permissions.js");
+const { getSystem } = require("./systemConfig.js");
+const { isSteamCustomUrl, resolveSteamID64 } = require("./validators.js");
 
-const IMAGE = "https://files.femboykz.com/web/images/wide.png?raw=1";
+const ephemeral = (interaction, content) =>
+	interaction.reply({ content, flags: MessageFlags.Ephemeral });
+
+// Shows the form unless it's off, or, with `statusMessages` (keyed by the
+// stored Status), the user already has a request of `type` in this guild.
+async function showRequestForm(
+	interaction,
+	{ type, modal, disabled, statusMessages },
+) {
+	const [system, existing] = await Promise.all([
+		getSystem(interaction.guild.id, type),
+		statusMessages &&
+			status.findOne({
+				Guild: interaction.guild.id,
+				User: interaction.user.id,
+				Type: type,
+			}),
+	]);
+	if (existing) return ephemeral(interaction, statusMessages[existing.Status]);
+	if (!system) return ephemeral(interaction, disabled);
+	return interaction.showModal(modal);
+}
+
+// The SteamID64 typed into `fieldId`, or null after telling the user why not.
+async function readSteamId(interaction, fieldId) {
+	const input = interaction.fields.getTextInputValue(fieldId);
+	const steamId = resolveSteamID64(input);
+	if (steamId) return steamId;
+	await ephemeral(
+		interaction,
+		isSteamCustomUrl(input)
+			? "Please enter a valid SteamID or Profile URL, not a custom URL."
+			: "Please enter a valid SteamID or Profile URL",
+	);
+	return null;
+}
 
 // With `review`, adds accept/deny buttons and a pending requestStatus record.
 async function submitRequest(
 	interaction,
 	{ type, title, fields, review, color },
 ) {
-	const data = await schema.findOne({ Guild: interaction.guild.id, ID: type });
+	const data = await getSystem(interaction.guild.id, type);
 	const channel = data && interaction.guild.channels.cache.get(data.Channel);
 	if (!channel) {
-		return interaction.reply({
-			content: "This form is currently disabled, please try again later.",
-			flags: MessageFlags.Ephemeral,
-		});
+		return ephemeral(
+			interaction,
+			"This form is currently disabled, please try again later.",
+		);
 	}
 
 	const embed = fkzEmbed()
 		.setTitle(title)
-		.setImage(IMAGE)
+		.setImage(FKZ_BANNER)
 		.setDescription(
 			`Requesting member: ${interaction.user.username} (${interaction.user.id})\nIn Server: ${interaction.guild.name} (${interaction.guild.id})`,
 		)
@@ -53,6 +89,7 @@ async function submitRequest(
 	if (review) {
 		try {
 			await status.create({
+				Guild: interaction.guild.id,
 				User: interaction.user.id,
 				Type: type,
 				Message: msg.id,
@@ -63,17 +100,11 @@ async function submitRequest(
 			await msg.delete().catch(() => {});
 			// Two modals opened before either was submitted.
 			if (error.code !== 11000) throw error;
-			return interaction.reply({
-				content: "You have already submitted this request.",
-				flags: MessageFlags.Ephemeral,
-			});
+			return ephemeral(interaction, "You have already submitted this request.");
 		}
 	}
 
-	await interaction.reply({
-		content: "Your request has been submitted.",
-		flags: MessageFlags.Ephemeral,
-	});
+	return ephemeral(interaction, "Your request has been submitted.");
 }
 
 // Extra work on accept per request type, registered by the request commands.
@@ -87,6 +118,8 @@ function onAccept(type, action) {
 function reviewButton(accepted) {
 	return async (interaction) => {
 		if (!(await requireAdmin(interaction))) return;
+		// The accept action and the DM can outlast the 3s response window.
+		await interaction.deferUpdate();
 
 		const data = await status.findOneAndUpdate(
 			{ Message: interaction.message.id, Status: null },
@@ -97,7 +130,7 @@ function reviewButton(accepted) {
 			},
 		);
 		if (!data) {
-			return interaction.reply({
+			return interaction.followUp({
 				content: "No pending request found for this message.",
 				flags: MessageFlags.Ephemeral,
 			});
@@ -121,7 +154,7 @@ function reviewButton(accepted) {
 			)
 			.catch(() => notes.push("Couldn't DM the requester."));
 
-		await interaction.update({
+		await interaction.editReply({
 			content: [
 				`**REQUEST ${verdict.toUpperCase()}** by ${interaction.user}`,
 				...notes,
@@ -137,4 +170,10 @@ const reviewButtons = {
 	"deny-request": reviewButton(false),
 };
 
-module.exports = { submitRequest, reviewButtons, onAccept };
+module.exports = {
+	showRequestForm,
+	readSteamId,
+	submitRequest,
+	reviewButtons,
+	onAccept,
+};

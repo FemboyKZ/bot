@@ -1,11 +1,15 @@
 const {
 	SlashCommandBuilder,
-	EmbedBuilder,
 	PermissionFlagsBits,
 	ChannelType,
 	MessageFlags,
 } = require("discord.js");
-const { FKZ_COLOR, fetchBotMessage } = require("../../utils/embeds.js");
+const {
+	fkzEmbed,
+	fetchBotMessage,
+	FKZ_BANNER,
+	DEVELOPER_ID,
+} = require("../../utils/embeds.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -23,7 +27,7 @@ module.exports = {
 		.addStringOption((option) =>
 			option
 				.setName("message")
-				.setDescription("The message to update with the embeds")
+				.setDescription("Link or ID of the message to update with the embeds")
 				.setRequired(false),
 		),
 	permission: PermissionFlagsBits.Administrator,
@@ -33,17 +37,15 @@ module.exports = {
 		const channel =
 			interaction.options.getChannel("channel") || interaction.channel;
 
-		const embedBanner = new EmbedBuilder()
+		const embedBanner = fkzEmbed({ timestamp: false })
 			.setTitle("**Welcome to FemboyKZ! <3**")
 			.setImage(
 				"https://files.femboykz.com/web/images/welcome-banner.png?raw=1",
-			)
-			.setColor(FKZ_COLOR);
+			);
 
-		const embedInfo = new EmbedBuilder()
+		const embedInfo = fkzEmbed({ timestamp: false })
 			.setTitle("**FemboyKZ Info**")
-			.setImage("https://files.femboykz.com/web/images/wide.png?raw=1")
-			.setColor(FKZ_COLOR)
+			.setImage(FKZ_BANNER)
 			.setDescription(
 				"This is a Discord server for the Femboy KZ CS:GO and CS2 servers. Here you can chat about the game with other members of the server, get <#860283188646248510> for server related issues, and get <#858419058172887074> relating the servers.",
 			)
@@ -60,10 +62,9 @@ module.exports = {
 				},
 			]);
 
-		const embedRules = new EmbedBuilder()
+		const embedRules = fkzEmbed({ timestamp: false })
 			.setTitle("**FemboyKZ Rules**")
-			.setImage("https://files.femboykz.com/web/images/wide.png?raw=1")
-			.setColor(FKZ_COLOR)
+			.setImage(FKZ_BANNER)
 			.setDescription(
 				"Not following these rules can result in certain punishments.",
 			)
@@ -117,13 +118,14 @@ module.exports = {
 				},
 				{
 					name: "** **",
-					value:
-						"**Follow the Discord Terms of Service. Anything that breaks the TOS also breaks our rules.**\nAll of the rules also apply to the gameservers.\nThese rules are subject to change at any point in time.\nServer staff are not an exception, report anything the staff does personally to me (<@289767921956290580>) via DMs.",
+					value: `**Follow the Discord Terms of Service. Anything that breaks the TOS also breaks our rules.**\nAll of the rules also apply to the gameservers.\nThese rules are subject to change at any point in time.\nServer staff are not an exception, report anything the staff does personally to me (<@${DEVELOPER_ID}>) via DMs.`,
 				},
 			]);
 
+		let sent;
 		if (message) {
 			const { message: target, error } = await fetchBotMessage(
+				interaction.guild,
 				channel,
 				message,
 			);
@@ -133,14 +135,16 @@ module.exports = {
 					flags: MessageFlags.Ephemeral,
 				});
 			}
-			await target.edit({ embeds: [embedBanner, embedInfo, embedRules] });
+			sent = await target.edit({
+				embeds: [embedBanner, embedInfo, embedRules],
+			});
 		} else {
-			await channel.send({
+			sent = await channel.send({
 				embeds: [embedBanner, embedInfo, embedRules],
 			});
 		}
 		await interaction.reply({
-			content: `The embeds have been ${message ? "updated" : "posted"} in ${channel}.`,
+			content: `The embeds have been ${message ? "updated" : "posted"} in ${sent.channel}.`,
 			flags: MessageFlags.Ephemeral,
 		});
 	},

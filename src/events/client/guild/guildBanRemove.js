@@ -6,10 +6,6 @@ module.exports = {
 	async execute(ban, _client) {
 		// Visible audit logging is handled by guildAuditLogEntryCreate.
 		// This handler only clears the ban DB record.
-		try {
-			await logs.deleteMany({ Guild: ban.guild.id, User: ban.user.id });
-		} catch (error) {
-			console.error("Error in GuildBanRemove event:", error);
-		}
+		await logs.deleteOne({ Guild: ban.guild.id, User: ban.user.id });
 	},
 };

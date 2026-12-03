@@ -6,8 +6,7 @@ const {
 const logs = require("../../../schemas/events/channels.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { channelDoc } = require("../../../utils/docs.js");
-
-const show = (value) => `\`${String(value ?? "none").slice(0, 480)}\``;
+const { changeField } = require("../../../utils/fields.js");
 
 module.exports = {
 	name: Events.ChannelUpdate,
@@ -24,15 +23,11 @@ module.exports = {
 		const changes = [
 			["Name", (c) => c.name],
 			["Category", (c) => c.parent?.name ?? c.parentId],
-			["Topic", (c) => c.topic || null],
+			["Topic", (c) => c.topic],
 			["Type", (c) => ChannelType[c.type]],
 		]
-			.filter(([, get]) => get(oldChannel) !== get(newChannel))
-			.map(([name, get]) => ({
-				name,
-				value: `${show(get(oldChannel))} → ${show(get(newChannel))}`,
-				inline: false,
-			}));
+			.map(([name, get]) => changeField(name, get(oldChannel), get(newChannel)))
+			.filter(Boolean);
 		if (!changes.length) return;
 
 		const auditChannel = await getAuditChannel(newChannel.guild, client);

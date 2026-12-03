@@ -3,7 +3,7 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { getAuditChannel, sendAudit } = require("../../utils/auditChannel.js");
+const { outranks, modReason } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const mutes = require("../../schemas/moderation/mutes.js");
 const roles = require("../../schemas/moderation/muteRoles.js");
@@ -20,44 +20,45 @@ module.exports = {
 		),
 	permission: PermissionFlagsBits.ModerateMembers,
 
-	async execute(interaction, client) {
+	async execute(interaction) {
 		const { guild } = interaction;
 		const user = interaction.options.getUser("user");
-		const reply = (content) =>
-			interaction.reply({ content, flags: MessageFlags.Ephemeral });
+		const reply = (title, description) =>
+			interaction.reply({
+				embeds: [fkzEmbed().setTitle(title).setDescription(description)],
+				flags: MessageFlags.Ephemeral,
+			});
+		const fail = (description) => reply("Error", description);
+		const filter = { Guild: guild.id, User: user.id };
+		const reason = modReason(interaction, "unmute");
 
 		const member = await guild.members.fetch(user.id).catch(() => null);
+		if (member && !outranks(interaction, member)) {
+			return fail(`You can't unmute <@${user.id}>, their role is above yours.`);
+		}
+
+		// Read first: guildMemberUpdate drops the record once the role is removed.
+		const [hadRecord, roleData] = await Promise.all([
+			mutes.exists(filter),
+			roles.findOne({ Guild: guild.id }),
+		]);
+
 		const timedOut = Boolean(member?.isCommunicationDisabled());
 		if (timedOut) {
-			await member.timeout(null, "Requested by moderator: unmute");
+			if (!member.moderatable)
+				return fail(`I can't lift <@${user.id}>'s timeout.`);
+			await member.timeout(null, reason);
 		}
 
-		// First, so a failed removal keeps the record; also clears a hand-added role.
-		const roleData = await roles.findOne({ Guild: guild.id });
+		// Before the record, so a failed removal keeps it; also clears a hand-added role.
 		const role = roleData && guild.roles.cache.get(roleData.Role);
-		if (role && member?.roles.cache.has(role.id)) {
-			await member.roles.remove(role);
+		const hadRole = Boolean(role && member?.roles.cache.has(role.id));
+		if (hadRole) await member.roles.remove(role, reason);
+		await mutes.deleteOne(filter);
+
+		if (!hadRecord && !timedOut && !hadRole) {
+			return fail(`User <@${user.id}> is already unmuted.`);
 		}
-
-		const mute = await mutes.findOneAndDelete({
-			Guild: guild.id,
-			User: user.id,
-		});
-
-		if (!mute && !timedOut) {
-			return reply(`User <@${user.id}> is already unmuted.`);
-		}
-		await reply(`User <@${user.id}> has been unmuted.`);
-
-		const channel = await getAuditChannel(guild, client);
-		await sendAudit(channel, {
-			embeds: [
-				fkzEmbed()
-					.setTitle("User Unmuted")
-					.setDescription(
-						`**User:** <@${user.id}>\n**Executor:** <@${interaction.user.id}>`,
-					),
-			],
-		});
+		return reply("Successfully Unmuted", `Unmuted <@${user.id}>.`);
 	},
 };

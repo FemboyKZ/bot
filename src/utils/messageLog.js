@@ -5,9 +5,9 @@ const {
 	AttachmentBuilder,
 	StickerFormatType,
 } = require("discord.js");
+const { FIELD_MAX } = require("./fields.js");
 
-// Embed field value hard cap.
-const FIELD_MAX = 1024;
+const MAX_LOGGED_LENGTH = 512;
 // Discord per-message attachment cap.
 const MAX_REHOST_FILES = 10;
 // Fallback upload limit when guild value is unavailable (10 MiB, tier 0).
@@ -201,9 +201,10 @@ function safeFileName(name, i) {
 
 /**
  * Download each media item and wrap it as a re-uploadable attachment, so the
- * audit message keeps a permanent copy after Discord's signed CDN url expires
- * (~24h). Failures (dead url, oversize, >10 files) are skipped, not fatal — the
- * log still posts with whatever re-hosted successfully.
+ * audit message keeps a copy after the deleted original is purged. Its url is
+ * signed and expires (~24h) too: link the audit message, not the file url.
+ * Failures (dead url, oversize, >10 files) are skipped, not fatal — the log
+ * still posts with whatever re-hosted successfully.
  *
  * The original `media` items are tagged in place: `rehosted` (bool) and
  * `fileName` (the attachment name) so callers can mark them in the field list
@@ -247,6 +248,7 @@ async function prepareMediaUpload(media, guild) {
 }
 
 module.exports = {
+	MAX_LOGGED_LENGTH,
 	collectMedia,
 	mediaUrls,
 	previewImageUrl,

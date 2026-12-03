@@ -31,15 +31,17 @@ async function enforceAntiLink(message) {
 		message.member ||
 		(await message.guild.members.fetch(message.author.id).catch(() => null));
 	if (!member || member.permissions.has(config.Perms)) return;
+	// Without Manage Messages every link would throw here.
+	if (!message.deletable) return;
 
 	removedIds.add(message.id);
 	setTimeout(() => removedIds.delete(message.id), 60_000);
 	await message.delete();
 
-	const notice = await message.channel.send(
-		`${message.author}, you can't send links here!`,
-	);
-	setTimeout(() => notice.delete().catch(() => {}), 3000);
+	const notice = await message.channel
+		.send(`${message.author}, you can't send links here!`)
+		.catch(() => null);
+	if (notice) setTimeout(() => notice.delete().catch(() => {}), 3000);
 }
 
 module.exports = {

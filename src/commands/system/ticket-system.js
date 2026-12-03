@@ -6,7 +6,6 @@ const {
 	ButtonBuilder,
 	ButtonStyle,
 	StringSelectMenuBuilder,
-	EmbedBuilder,
 	ModalBuilder,
 	TextInputBuilder,
 	TextInputStyle,
@@ -19,11 +18,11 @@ const { transcript } = require("../../utils/messageLog.js");
 const {
 	fkzEmbed,
 	fetchBotMessage,
-	FKZ_COLOR,
+	FKZ_BANNER,
+	DEVELOPER_ID,
 } = require("../../utils/embeds.js");
 const schema = require("../../schemas/baseSystem.js");
-
-const IMAGE = "https://files.femboykz.com/web/images/wide.png?raw=1";
+const { getSystem, invalidateSystem } = require("../../utils/systemConfig.js");
 // Ticket channels are named ticket-<opener id>.
 const TICKET_PREFIX = "ticket-";
 const MAX_TRANSCRIPT_PAGES = 50;
@@ -51,7 +50,7 @@ const TOPICS = [
 
 function infoMessage(guildName) {
 	const embed = (title) =>
-		new EmbedBuilder().setTitle(title).setImage(IMAGE).setColor(FKZ_COLOR);
+		fkzEmbed({ timestamp: false }).setTitle(title).setImage(FKZ_BANNER);
 
 	const embeds = [
 		embed("**FKZ Whitelist**")
@@ -76,8 +75,7 @@ function infoMessage(guildName) {
 			)
 			.addFields({
 				name: "**Please do *not* spam about your ban on any of the chats here.**",
-				value:
-					"If you haven't received a response to your request *within a few days*, feel free to remind me (<@289767921956290580>) via direct message or by pinging me to check the requests.",
+				value: `If you haven't received a response to your request *within a few days*, feel free to remind me (<@${DEVELOPER_ID}>) via direct message or by pinging me to check the requests.`,
 			}),
 		embed("**FKZ VIP / Donations**")
 			.setDescription(
@@ -206,7 +204,9 @@ module.exports = {
 				.addStringOption((option) =>
 					option
 						.setName("message")
-						.setDescription("The message to update with the embeds")
+						.setDescription(
+							"Link or ID of the message to update with the embeds",
+						)
 						.setRequired(false),
 				),
 		)
@@ -219,15 +219,16 @@ module.exports = {
 
 	async execute(interaction) {
 		const { guild, options } = interaction;
+		// The record's Channel holds the ticket category.
 		const filter = { Guild: guild.id, ID: "tickets" };
-		const data = await schema.findOne(filter);
+		const data = await getSystem(guild.id, "tickets");
 		const channel = options.getChannel("channel") ?? interaction.channel;
 		const category = options.getChannel("category");
 		const message = options.getString("message");
 
 		const embedReply = fkzEmbed()
 			.setTitle("FKZ Ticket system setup")
-			.setImage(IMAGE);
+			.setImage(FKZ_BANNER);
 		const reply = () =>
 			interaction.reply({
 				embeds: [embedReply],
@@ -243,6 +244,7 @@ module.exports = {
 				// Post first: a failed post must not leave a stuck "already setup".
 				await channel.send(infoMessage(guild.name));
 				await schema.create({ ...filter, Channel: category.id });
+				invalidateSystem(guild.id, "tickets");
 				embedReply.setDescription(
 					`Your tickets system has been set up in ${channel}.`,
 				);
@@ -263,6 +265,7 @@ module.exports = {
 
 				if (message) {
 					const { message: target, error } = await fetchBotMessage(
+						guild,
 						channel,
 						message,
 					);
@@ -273,11 +276,12 @@ module.exports = {
 					await target.edit(infoMessage(guild.name));
 					embedReply.addFields({
 						name: "Embeds - Success!",
-						value: `Your tickets system embeds have been updated in ${channel}.`,
+						value: `Your tickets system embeds have been updated in ${target.channel}.`,
 					});
 				}
 				if (category) {
 					await schema.updateOne(filter, { Channel: category.id });
+					invalidateSystem(guild.id, "tickets");
 					embedReply.addFields({
 						name: "Category - Success!",
 						value: "Your tickets system category has been updated.",
@@ -287,7 +291,8 @@ module.exports = {
 			}
 
 			case "disable": {
-				const { deletedCount } = await schema.deleteMany(filter);
+				const { deletedCount } = await schema.deleteOne(filter);
+				invalidateSystem(guild.id, "tickets");
 				return interaction.reply({
 					content: deletedCount
 						? "The tickets system has been disabled."
@@ -305,7 +310,7 @@ module.exports = {
 
 		async "ticket-modal"(interaction) {
 			const { guild, user } = interaction;
-			const data = await schema.findOne({ Guild: guild.id, ID: "tickets" });
+			const data = await getSystem(guild.id, "tickets");
 			if (!data?.Channel) {
 				return interaction.reply({
 					content: "Tickets are currently disabled, please try again later.",
@@ -351,7 +356,7 @@ module.exports = {
 							{ name: "Additional Info", value: value("additionalTicket") },
 						)
 						.setFooter({ text: `${guild.name} Tickets` })
-						.setImage(IMAGE),
+						.setImage(FKZ_BANNER),
 				],
 				components: [
 					new ActionRowBuilder().addComponents(

@@ -4,7 +4,7 @@ const {
 	ButtonStyle,
 	ActionRowBuilder,
 } = require("discord.js");
-const { fkzEmbed } = require("../../utils/embeds.js");
+const { fkzEmbed, DEVELOPER_ID } = require("../../utils/embeds.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -51,7 +51,7 @@ module.exports = {
 				{ name: "Server Members", value: `${memberCount}`, inline: true },
 				{ name: "Latency", value: `${client.ws.ping}ms`, inline: true },
 				{ name: "Uptime", value: `\`\`\`${uptime}\`\`\``, inline: true },
-				{ name: "Developer", value: "<@289767921956290580>", inline: false },
+				{ name: "Developer", value: `<@${DEVELOPER_ID}>`, inline: false },
 			]);
 
 		await interaction.reply({ embeds: [embed], components: [row] });

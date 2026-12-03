@@ -6,6 +6,7 @@ const {
 const logs = require("../../../schemas/events/threads.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { threadDoc } = require("../../../utils/docs.js");
+const { changeField } = require("../../../utils/fields.js");
 
 module.exports = {
 	name: Events.ThreadUpdate,
@@ -22,14 +23,8 @@ module.exports = {
 			["Locked", "locked"],
 			["Auto Archive", "autoArchiveDuration"],
 		]
-			.filter(
-				([, key]) => (oldThread[key] ?? null) !== (newThread[key] ?? null),
-			)
-			.map(([name, key]) => ({
-				name,
-				value: `\`${oldThread[key] ?? "none"}\` → \`${newThread[key] ?? "none"}\``,
-				inline: false,
-			}));
+			.map(([name, key]) => changeField(name, oldThread[key], newThread[key]))
+			.filter(Boolean);
 		// Auto-archives (indistinguishable from manual ones) would flood the log.
 		const autoArchived =
 			changes.length === 1 && !oldThread.archived && newThread.archived;

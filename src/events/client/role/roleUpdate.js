@@ -6,6 +6,7 @@ const {
 const logs = require("../../../schemas/events/roles.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { roleDoc } = require("../../../utils/docs.js");
+const { changeField } = require("../../../utils/fields.js");
 
 module.exports = {
 	name: Events.GuildRoleUpdate,
@@ -17,14 +18,8 @@ module.exports = {
 		);
 
 		const changes = [];
-
-		if (oldRole.name !== newRole.name) {
-			changes.push({
-				name: "Name",
-				value: `\`${oldRole.name}\` → \`${newRole.name}\``,
-				inline: false,
-			});
-		}
+		const rename = changeField("Name", oldRole.name, newRole.name);
+		if (rename) changes.push(rename);
 
 		const oldPerms = oldRole.permissions.toArray();
 		const newPerms = newRole.permissions.toArray();
@@ -49,13 +44,8 @@ module.exports = {
 			["Hoisted", "hoist"],
 			["Color", "hexColor"],
 		]) {
-			if (oldRole[key] !== newRole[key]) {
-				changes.push({
-					name,
-					value: `\`${oldRole[key]}\` → \`${newRole[key]}\``,
-					inline: true,
-				});
-			}
+			const change = changeField(name, oldRole[key], newRole[key]);
+			if (change) changes.push({ ...change, inline: true });
 		}
 
 		// Position-only updates (reordering) aren't logged.

@@ -4,9 +4,7 @@ const {
 	sendAudit,
 } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
-
-// Mentions and timestamps don't render inside code spans.
-const code = (value) => `\`${String(value).slice(0, 480)}\``;
+const { changeField } = require("../../../utils/fields.js");
 
 const STATUS = {
 	[GuildScheduledEventStatus.Scheduled]: "Scheduled",
@@ -22,34 +20,25 @@ module.exports = {
 		const newE = newGuildScheduledEvent;
 		if (!newE?.guild) return;
 
-		const changes = [];
-		const push = (name, before, after, format = code) => {
-			if (before === after) return;
-			const show = (value) => (value == null ? "none" : format(value));
-			changes.push({
-				name,
-				value: `${show(before)} → ${show(after)}`,
-				inline: false,
-			});
-		};
-
-		push("Name", oldE?.name, newE.name);
-		push("Description", oldE?.description, newE.description);
-		push(
-			"Status",
-			STATUS[oldE?.status] ?? oldE?.status,
-			STATUS[newE.status] ?? newE.status,
-		);
 		const timestamp = (ms) => `<t:${Math.floor(ms / 1000)}:F>`;
-		push(
-			"Starts",
-			oldE?.scheduledStartTimestamp,
-			newE.scheduledStartTimestamp,
-			timestamp,
-		);
 		const location = (e) =>
 			e?.channelId ? `<#${e.channelId}>` : e?.entityMetadata?.location;
-		push("Location", location(oldE), location(newE), String);
+		const changes = [
+			changeField("Name", oldE?.name, newE.name),
+			changeField("Description", oldE?.description, newE.description),
+			changeField(
+				"Status",
+				STATUS[oldE?.status] ?? oldE?.status,
+				STATUS[newE.status] ?? newE.status,
+			),
+			changeField(
+				"Starts",
+				oldE?.scheduledStartTimestamp,
+				newE.scheduledStartTimestamp,
+				timestamp,
+			),
+			changeField("Location", location(oldE), location(newE), String),
+		].filter(Boolean);
 
 		if (!changes.length) return;
 

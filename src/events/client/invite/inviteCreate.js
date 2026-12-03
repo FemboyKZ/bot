@@ -1,4 +1,4 @@
-const { Collection, Events } = require("discord.js");
+const { Events } = require("discord.js");
 const {
 	getAuditChannel,
 	sendAudit,
@@ -6,17 +6,14 @@ const {
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/invites.js");
 const { inviteDoc } = require("../../../utils/docs.js");
+const { trackInvite } = require("../../../utils/invites.js");
 
 module.exports = {
 	name: Events.InviteCreate,
 	async execute(invite, client) {
 		const { guild } = invite;
 
-		// GuildMemberAdd compares against these counts to find the used invite.
-		if (!client.invites.has(guild.id)) {
-			client.invites.set(guild.id, new Collection());
-		}
-		client.invites.get(guild.id).set(invite.code, invite.uses);
+		trackInvite(invite);
 
 		const doc = inviteDoc(invite);
 		await logs.updateOne({ Guild: guild.id, Invite: invite.code }, doc, {

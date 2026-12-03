@@ -4,10 +4,8 @@ const {
 	TextInputBuilder,
 	TextInputStyle,
 	ActionRowBuilder,
-	MessageFlags,
 } = require("discord.js");
-const schema = require("../../schemas/baseSystem.js");
-const { submitRequest } = require("../../utils/requests.js");
+const { showRequestForm, submitRequest } = require("../../utils/requests.js");
 
 const modal = new ModalBuilder()
 	.setCustomId("modalReport")
@@ -48,19 +46,12 @@ module.exports = {
 		.setDescription("Report an issue, or suggest an idea/improvement."),
 	cooldown: 10_000,
 
-	async execute(interaction) {
-		const data = await schema.findOne({
-			Guild: interaction.guild.id,
-			ID: "report",
+	execute(interaction) {
+		return showRequestForm(interaction, {
+			type: "report",
+			modal,
+			disabled: "The reports/suggestions are currently disabled.",
 		});
-		if (!data) {
-			return interaction.reply({
-				content: "The reports/suggestions are currently disabled.",
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-
-		await interaction.showModal(modal);
 	},
 
 	components: {

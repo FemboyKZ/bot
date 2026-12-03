@@ -6,6 +6,7 @@ const {
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/messages.js");
 const { transcript } = require("../../../utils/messageLog.js");
+const { joinLimited } = require("../../../utils/fields.js");
 
 module.exports = {
 	name: Events.MessageBulkDelete,
@@ -30,12 +31,13 @@ module.exports = {
 			byAuthor.set(key, (byAuthor.get(key) || 0) + 1);
 		}
 
-		let breakdown = [...byAuthor.entries()]
-			.sort((a, b) => b[1] - a[1])
-			.map(([who, count]) => `${who}: ${count}`)
-			.join("\n");
-		if (!breakdown) breakdown = "Unknown (uncached messages)";
-		if (breakdown.length > 1024) breakdown = `${breakdown.slice(0, 1000)}\n…`;
+		const breakdown =
+			joinLimited(
+				[...byAuthor.entries()]
+					.sort((a, b) => b[1] - a[1])
+					.map(([who, count]) => `${who}: ${count}`),
+				"\n",
+			) || "Unknown (uncached messages)";
 
 		const embed = fkzEmbed()
 			.setFooter({ text: "FKZ" })

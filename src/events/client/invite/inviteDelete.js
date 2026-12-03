@@ -10,8 +10,8 @@ module.exports = {
 	name: Events.InviteDelete,
 	async execute(invite, client) {
 		const { guild } = invite;
-		client.invites.get(guild.id)?.delete(invite.code);
-
+		// Not dropped from the invite-use map: a single-use invite is deleted on
+		// use, and guildMemberAdd needs it to attribute that join.
 		// The delete payload only carries the code and channel.
 		const logData = await logs.findOneAndDelete({
 			Guild: guild.id,

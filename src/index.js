@@ -22,8 +22,6 @@ if (envErrors.length) {
 }
 const { TOKEN, MONGODB_URI } = process.env;
 
-mongoose.set("strictQuery", false);
-
 const client = new Client({
 	intents: [
 		GatewayIntentBits.AutoModerationConfiguration,
@@ -62,7 +60,6 @@ const client = new Client({
 
 client.commands = new Collection();
 client.components = new Collection();
-client.invites = new Collection();
 
 client.gracefulShutdown = async function (code = 0) {
 	try {

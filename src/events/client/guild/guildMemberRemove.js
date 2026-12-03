@@ -5,6 +5,7 @@ const {
 } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
+const { joinLimited } = require("../../../utils/fields.js");
 
 module.exports = {
 	name: Events.GuildMemberRemove,
@@ -24,10 +25,9 @@ module.exports = {
 		const roleIds = member.partial
 			? (data?.Roles ?? [])
 			: member.roles.cache.map((role) => role.id);
-		const roles = roleIds
-			.filter((id) => id !== guild.id)
-			.map((id) => `<@&${id}>`)
-			.join(", ");
+		const roles = joinLimited(
+			roleIds.filter((id) => id !== guild.id).map((id) => `<@&${id}>`),
+		);
 
 		const embed = fkzEmbed()
 			.setTitle(`${member.user.username} has left the server`)
@@ -42,7 +42,7 @@ module.exports = {
 					value: joined ? `<t:${Math.floor(joined / 1000)}:R>` : "Unknown",
 					inline: true,
 				},
-				{ name: "Roles", value: roles.slice(0, 1024) || "None", inline: false },
+				{ name: "Roles", value: roles || "None", inline: false },
 			);
 
 		await sendAudit(channel, { embeds: [embed] });

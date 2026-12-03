@@ -6,6 +6,7 @@ const {
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/emojis.js");
 const { emojiDoc } = require("../../../utils/docs.js");
+const { changeField } = require("../../../utils/fields.js");
 
 module.exports = {
 	name: Events.GuildEmojiUpdate,
@@ -16,7 +17,8 @@ module.exports = {
 		});
 
 		// Only renames are logged (role restriction edits are not).
-		if (oldEmoji.name === newEmoji.name) return;
+		const rename = changeField("Name", oldEmoji.name, newEmoji.name);
+		if (!rename) return;
 
 		const channel = await getAuditChannel(newEmoji.guild, client);
 		if (!channel) return;
@@ -32,11 +34,7 @@ module.exports = {
 					value: authorId ? `<@${authorId}>` : "Unknown",
 					inline: false,
 				},
-				{
-					name: "Name",
-					value: `\`${oldEmoji.name}\` → \`${newEmoji.name}\``,
-					inline: false,
-				},
+				rename,
 			);
 
 		await sendAudit(channel, { embeds: [embed] });

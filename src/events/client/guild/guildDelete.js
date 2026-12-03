@@ -1,13 +1,13 @@
 const { Events } = require("discord.js");
 const { getBotLogChannel } = require("../../../utils/auditChannel.js");
-const logs = require("../../../schemas/events/guilds.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
+const { forgetInvites } = require("../../../utils/invites.js");
 
 module.exports = {
 	name: Events.GuildDelete,
 	async execute(guild, client) {
-		await logs.deleteOne({ Guild: guild.id });
-		client.invites.delete(guild.id);
+		// Stored records stay as history.
+		forgetInvites(guild.id);
 
 		const channel = getBotLogChannel(client);
 		if (!channel) return;

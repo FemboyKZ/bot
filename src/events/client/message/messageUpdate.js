@@ -12,11 +12,9 @@ const {
 	resolveReply,
 	replyField,
 	codeBlock,
-	prepareMediaUpload,
+	MAX_LOGGED_LENGTH,
 } = require("../../../utils/messageLog.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
-
-const MAX_LOGGED_LENGTH = 512;
 
 module.exports = {
 	name: Events.MessageUpdate,
@@ -36,16 +34,8 @@ module.exports = {
 		const show = (content) =>
 			content ? codeBlock(content) : "`No text content.`";
 
-		let sent = null;
 		const channel = await getAuditChannel(newMessage.guild, client);
 		if (channel) {
-			// Download + re-host media so the log keeps a permanent copy (tags
-			// `media` with rehosted/fileName, used by the field + preview below).
-			const { files, previewName } = await prepareMediaUpload(
-				media,
-				newMessage.guild,
-			);
-
 			const embed = fkzEmbed()
 				.setFooter({ text: `FKZ • ID: ${newMessage.id}` })
 				.setTitle("Message Edited")
@@ -97,27 +87,19 @@ module.exports = {
 					inline: false,
 				});
 
-			if (previewName) embed.setImage(`attachment://${previewName}`);
-			else {
-				const preview = previewImageUrl(media);
-				if (preview) embed.setImage(preview);
-			}
+			// Edits can't add files, so re-hosting is left to messageDelete.
+			const preview = previewImageUrl(media);
+			if (preview) embed.setImage(preview);
 
-			sent = await sendAudit(channel, { embeds: [embed], files });
+			await sendAudit(channel, { embeds: [embed] });
 		}
-
-		// Persist the re-hosted urls (live as long as the audit message) when the
-		// upload succeeded; otherwise fall back to the original CDN urls.
-		const images = sent?.attachments.size
-			? [...sent.attachments.values()].map((a) => a.url)
-			: mediaUrls(newMessage);
 
 		// Content holds previous versions; messageDelete pushes the final one.
 		await logs.updateOne(
 			{ Guild: newMessage.guild.id, Message: newMessage.id },
 			{
 				$set: {
-					Images: images,
+					Images: mediaUrls(newMessage),
 					Edited: newMessage.editedAt ?? new Date(),
 				},
 				$push: {

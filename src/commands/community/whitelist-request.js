@@ -6,21 +6,20 @@ const {
 	ActionRowBuilder,
 	MessageFlags,
 } = require("discord.js");
-const schema = require("../../schemas/baseSystem.js");
-const status = require("../../schemas/requestStatus.js");
 const {
+	showRequestForm,
+	readSteamId,
 	submitRequest,
 	reviewButtons,
 	onAccept,
 } = require("../../utils/requests.js");
-const {
-	isSteamCustomUrl,
-	resolveSteamID64,
-} = require("../../utils/validators.js");
 
 const whitelistRole = process.env.WHITELIST_ROLE;
 onAccept("whitelist", async (guild, userId) => {
 	if (!whitelistRole) return "WHITELIST_ROLE isn't set; give the role by hand.";
+	if (!guild.roles.cache.has(whitelistRole)) {
+		return "WHITELIST_ROLE isn't a role in this server; give a role by hand.";
+	}
 	const member = await guild.members.fetch(userId).catch(() => null);
 	if (!member) return "The requester left the server; role not given.";
 	await member.roles.add(whitelistRole);
@@ -80,42 +79,21 @@ module.exports = {
 			});
 		}
 
-		const [statusData, data] = await Promise.all([
-			status.findOne({ User: interaction.user.id, Type: "whitelist" }),
-			schema.findOne({ Guild: interaction.guild.id, ID: "whitelist" }),
-		]);
-
-		if (statusData) {
-			return interaction.reply({
-				content: STATUS_MESSAGE[statusData.Status],
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-		if (!data) {
-			return interaction.reply({
-				content: "The whitelist requests are currently disabled.",
-				flags: MessageFlags.Ephemeral,
-			});
-		}
-		await interaction.showModal(modal);
+		return showRequestForm(interaction, {
+			type: "whitelist",
+			modal,
+			disabled: "The whitelist requests are currently disabled.",
+			statusMessages: STATUS_MESSAGE,
+		});
 	},
 
 	components: {
 		...reviewButtons,
 		async modalWhitelist(interaction) {
-			const steam = interaction.fields.getTextInputValue("steamWhitelist");
+			const steamId = await readSteamId(interaction, "steamWhitelist");
+			if (!steamId) return;
 			const reason = interaction.fields.getTextInputValue("reasonWhitelist");
 			const request = interaction.fields.getTextInputValue("requestWhitelist");
-
-			const steamId = resolveSteamID64(steam);
-			if (!steamId) {
-				return interaction.reply({
-					content: isSteamCustomUrl(steam)
-						? "Please enter a valid SteamID or Profile URL, not a custom URL."
-						: "Please enter a valid SteamID or Profile URL",
-					flags: MessageFlags.Ephemeral,
-				});
-			}
 
 			// Judge the leading word only: "yes, I know" must not read as "no".
 			const answer = request
