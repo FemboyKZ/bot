@@ -6,6 +6,7 @@ const {
 } = require("discord.js");
 const { requireAdmin } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
+const { savePresence } = require("../../utils/presence.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -39,14 +40,7 @@ module.exports = {
 		const name = interaction.options.getString("status");
 		const type = interaction.options.getInteger("type");
 
-		client.user.setActivity({
-			name,
-			type,
-			url:
-				type === ActivityType.Streaming
-					? "https://www.twitch.tv/FemboyKZ"
-					: undefined,
-		});
+		await savePresence(client, { Name: name, Type: type });
 
 		await interaction.reply({
 			embeds: [

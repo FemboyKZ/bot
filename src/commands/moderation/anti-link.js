@@ -62,101 +62,42 @@ module.exports = {
 		),
 
 	async execute(interaction) {
-		const { options } = interaction;
-
 		if (!(await requireAdmin(interaction))) return;
 
-		const sub = options.getSubcommand();
+		const guildId = interaction.guild.id;
+		const permissions = interaction.options.getString("permissions");
+		const config = await antiLink.findOne({ Guild: guildId });
+		const reply = (description) =>
+			interaction.reply({
+				embeds: [fkzEmbed().setDescription(description)],
+				flags: MessageFlags.Ephemeral,
+			});
 
-		switch (sub) {
-			case "setup": {
-				const permissions = options.getString("permissions");
-
-				const Data = await antiLink.findOne({
-					Guild: interaction.guild.id,
-				});
-
-				if (Data)
-					return await interaction.reply({
-						content: "The link system is already setup.",
-						flags: MessageFlags.Ephemeral,
-					});
-
-				await antiLink.create({
-					Guild: interaction.guild.id,
-					Perms: permissions,
-				});
-
-				const embed = fkzEmbed().setDescription(
-					`The anti-link system has been enabled with the bypass permissions set to ${permissions}.`,
+		switch (interaction.options.getSubcommand()) {
+			case "setup":
+				if (config) return reply("The anti-link system is already set up.");
+				await antiLink.create({ Guild: guildId, Perms: permissions });
+				return reply(
+					`The anti-link system has been enabled. Members with **${permissions}** can bypass it.`,
 				);
 
-				await interaction.reply({ embeds: [embed] });
-				break;
-			}
+			case "disable":
+				if (!config) return reply("The anti-link system has not been set up.");
+				await antiLink.deleteOne({ Guild: guildId });
+				return reply("The anti-link system has been disabled.");
 
-			case "disable": {
-				await antiLink.deleteMany({
-					Guild: interaction.guild.id,
-				});
-
-				const embed2 = fkzEmbed().setDescription(
-					`The anti-link system has been disabled.`,
+			case "check":
+				if (!config) return reply("The anti-link system has not been set up.");
+				return reply(
+					`The anti-link system is set up. Members with **${config.Perms}** can bypass it.`,
 				);
 
-				await interaction.reply({ embeds: [embed2] });
-				break;
-			}
-
-			case "check": {
-				const Data = await antiLink.findOne({
-					Guild: interaction.guild.id,
-				});
-				if (!Data)
-					return await interaction.reply({
-						content: "The anti-link system has not been setup.",
-						flags: MessageFlags.Ephemeral,
-					});
-
-				const permissions = Data.Perms;
-				if (!permissions)
-					return await interaction.reply({
-						content: "The anti-link system has not been setup.",
-						flags: MessageFlags.Ephemeral,
-					});
-				else
-					await interaction.reply({
-						content: `The anti-link system is set up. Members with **${permissions}** can bypass it.`,
-						flags: MessageFlags.Ephemeral,
-					});
-				break;
-			}
-
-			case "edit": {
-				const Data = await antiLink.findOne({
-					Guild: interaction.guild.id,
-				});
-				const permissions = options.getString("permissions");
-
-				if (!Data)
-					return await interaction.reply({
-						content: "The anti-link system has not been setup.",
-						flags: MessageFlags.Ephemeral,
-					});
-				else {
-					await antiLink.updateOne(
-						{ Guild: interaction.guild.id },
-						{ Perms: permissions },
-					);
-
-					const embed3 = fkzEmbed().setDescription(
-						`The anti-link system bypass permissions have been set to ${permissions}.`,
-					);
-
-					await interaction.reply({ embeds: [embed3] });
-				}
-				break;
-			}
+			case "edit":
+				if (!config) return reply("The anti-link system has not been set up.");
+				await antiLink.updateOne({ Guild: guildId }, { Perms: permissions });
+				return reply(
+					`The anti-link system bypass permission has been set to **${permissions}**.`,
+				);
 		}
 	},
 };

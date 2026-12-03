@@ -8,10 +8,9 @@ module.exports = {
 	name: Events.GuildEmojiUpdate,
 	async execute(oldEmoji, newEmoji, client) {
 		const filter = { Guild: newEmoji.guild.id, Emoji: newEmoji.id };
-		const doc = emojiDoc(newEmoji);
-		// author is only set after fetchAuthor; don't overwrite the stored one.
-		if (!doc.User) delete doc.User;
-		const logData = await logs.findOneAndUpdate(filter, doc, { upsert: true });
+		const logData = await logs.findOneAndUpdate(filter, emojiDoc(newEmoji), {
+			upsert: true,
+		});
 
 		// Only renames are logged (role restriction edits are not).
 		if (oldEmoji.name === newEmoji.name) return;

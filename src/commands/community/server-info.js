@@ -14,7 +14,7 @@ module.exports = {
 		const roles = guild.roles.cache.size;
 		const emojis = guild.emojis.cache.size;
 		const id = guild.id;
-		const channels = guild.channels.cache.size;
+		const channels = guild.channels.cache.filter((c) => !c.isThread()).size;
 
 		const baseVerification =
 			GuildVerificationLevel[guild.verificationLevel] ?? "Unknown";

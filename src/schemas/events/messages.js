@@ -2,7 +2,7 @@ const { model, Schema } = require("mongoose");
 
 // deleted and edited msgs only
 const messages = new Schema({
-	Guild: { type: String, default: null },
+	Guild: { type: String, required: true },
 	User: { type: String, required: true }, // users = members
 	Channel: { type: String, default: null },
 	Message: { type: String, unique: true, required: true }, // ID
@@ -13,7 +13,7 @@ const messages = new Schema({
 	Created: { type: Date, default: null },
 	Edited: { type: Date, default: null },
 	Deleted: { type: Date, default: null },
-	Edits: { type: Number, default: null },
+	Edits: { type: Number, default: 0 },
 });
 
 module.exports = model("messages", messages);

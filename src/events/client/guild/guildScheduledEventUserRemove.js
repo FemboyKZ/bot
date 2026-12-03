@@ -10,6 +10,7 @@ module.exports = {
 
 		const channel = await getAuditChannel(event.guild, client);
 		if (!channel) return;
+		if (user.partial) user = await user.fetch().catch(() => user);
 
 		const embed = fkzEmbed()
 			.setTitle("Scheduled Event - User No Longer Interested")
@@ -17,7 +18,7 @@ module.exports = {
 			.addFields(
 				{
 					name: "User",
-					value: `<@${user.id}> - \`${user.username}\``,
+					value: `<@${user.id}> - \`${user.username ?? user.id}\``,
 					inline: false,
 				},
 				{ name: "Event", value: event.name || "Unknown", inline: false },

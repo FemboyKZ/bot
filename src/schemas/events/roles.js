@@ -9,7 +9,7 @@ const roles = new Schema({
 	Mentionable: { type: Boolean, default: false },
 	Permissions: { type: [String], default: [] },
 	Position: { type: Number, default: 0 },
-	Created: { type: Date, default: Date.now },
+	Created: { type: Date, default: null },
 });
 
 module.exports = model("roles", roles);

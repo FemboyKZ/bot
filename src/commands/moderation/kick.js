@@ -21,6 +21,8 @@ module.exports = {
 			option
 				.setName("reason")
 				.setDescription("Reason for the kick")
+				// 512 audit-log limit minus the "Requested by moderator: " prefix.
+				.setMaxLength(480)
 				.setRequired(false),
 		),
 

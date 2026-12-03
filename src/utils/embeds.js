@@ -13,4 +13,10 @@ function fkzEmbed() {
 	return new EmbedBuilder().setColor(FKZ_COLOR).setTimestamp();
 }
 
-module.exports = { fkzEmbed, FKZ_COLOR };
+function parseEmbeds(json) {
+	const parsed = JSON.parse(json);
+	if (!Array.isArray(parsed)) throw new Error("Embeds must be a JSON array");
+	return parsed.map((embed) => new EmbedBuilder(embed));
+}
+
+module.exports = { fkzEmbed, parseEmbeds, FKZ_COLOR };

@@ -63,8 +63,6 @@ module.exports = {
 		.setDescription("Request to join the whitelist."),
 
 	async execute(interaction) {
-		if (!interaction.guild) return;
-
 		if (interaction.member.roles.cache.has(whitelistRole)) {
 			return interaction.reply({
 				content: "You have already been whitelisted.",

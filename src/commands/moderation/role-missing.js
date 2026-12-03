@@ -28,23 +28,39 @@ module.exports = {
 				);
 			}
 
-			// The schema doesn't store a channel, so locate each referenced message
-			// by scanning the guild's text channels (cached per message id).
+			// Records without a channel need a scan; the result is saved since each
+			// miss is a 404 toward Discord's invalid-request limit.
 			const textChannels = guild.channels.cache.filter(
-				(c) => typeof c.messages?.fetch === "function" && !c.isThread?.(),
+				(c) =>
+					typeof c.messages?.fetch === "function" &&
+					!c.isThread() &&
+					c
+						.permissionsFor(guild.members.me)
+						?.has([
+							PermissionFlagsBits.ViewChannel,
+							PermissionFlagsBits.ReadMessageHistory,
+						]),
 			);
 			const messageCache = new Map();
-			const findMessage = async (messageId) => {
-				if (messageCache.has(messageId)) return messageCache.get(messageId);
-				for (const ch of textChannels.values()) {
-					const msg = await ch.messages.fetch(messageId).catch(() => null);
-					if (msg) {
-						messageCache.set(messageId, msg);
-						return msg;
-					}
+			const findMessage = async (data) => {
+				if (messageCache.has(data.Message))
+					return messageCache.get(data.Message);
+				const channels = data.Channel
+					? [guild.channels.cache.get(data.Channel)].filter(Boolean)
+					: textChannels.values();
+				let found = null;
+				for (const ch of channels) {
+					found = await ch.messages.fetch(data.Message).catch(() => null);
+					if (found) break;
 				}
-				messageCache.set(messageId, null);
-				return null;
+				if (found && !data.Channel) {
+					await schema.updateMany(
+						{ Guild: guild.id, Message: data.Message },
+						{ Channel: found.channelId },
+					);
+				}
+				messageCache.set(data.Message, found);
+				return found;
 			};
 
 			let added = 0;
@@ -52,7 +68,7 @@ module.exports = {
 				const role = guild.roles.cache.get(data.Role);
 				if (!role) continue;
 
-				const message = await findMessage(data.Message);
+				const message = await findMessage(data);
 				if (!message) continue;
 
 				// Match the stored emoji key against the message's reactions.

@@ -69,7 +69,7 @@ module.exports = {
 		if (targetId) {
 			embed.addFields({
 				name: "Target",
-				value: `\`${targetId}\``,
+				value: `<@${targetId}>`,
 				inline: true,
 			});
 		}

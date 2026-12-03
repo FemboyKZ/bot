@@ -1,8 +1,9 @@
 const { Events } = require("discord.js");
+const { restorePresence } = require("../../../utils/presence.js");
 
 module.exports = {
 	name: Events.ShardReady,
-	async execute(shardId, unavailableGuilds, _client) {
+	async execute(shardId, unavailableGuilds, client) {
 		console.log(
 			`[shard ${shardId}] ready${
 				unavailableGuilds
@@ -10,5 +11,6 @@ module.exports = {
 					: ""
 			}`,
 		);
+		await restorePresence(client);
 	},
 };

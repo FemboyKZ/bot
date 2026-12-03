@@ -73,6 +73,7 @@ async function dathostRequest(url) {
 	const res = await fetch(url, {
 		method: "POST",
 		headers: { Authorization: `Basic ${auth}` },
+		signal: AbortSignal.timeout(15_000),
 	});
 	if (!res.ok) throw new Error(`Dathost responded ${res.status}`);
 }
@@ -89,13 +90,17 @@ function gameServerCommand({
 	const config = require(configPath)[0];
 	const managerRole = process.env[`${envPrefix}_MANAGER_ROLE`];
 	const managerUsers =
-		process.env[`${envPrefix}_MANAGER_USERS`]?.split(",") ?? [];
+		process.env[`${envPrefix}_MANAGER_USERS`]
+			?.split(",")
+			.map((id) => id.trim()) ?? [];
 
 	const handlers = {
 		remote_lgsm: (action, server) =>
 			remoteCommand(server, `./${lgsmScript} ${action}`),
-		remote_docker: (action, server) =>
-			remoteCommand(server, `docker ${action} ${game}-${server.user}`),
+		remote_docker: (action, server) => {
+			if (!server.user) throw new Error(`${server.name} has no "user" set.`);
+			return remoteCommand(server, `docker ${action} ${game}-${server.user}`);
+		},
 		dathost: async (action, { id }) => {
 			const url = `https://dathost.net/api/0.1/game-servers/${encodeURIComponent(id)}`;
 			if (action === "restart") {
@@ -115,7 +120,7 @@ function gameServerCommand({
 
 	const canManage = (interaction) =>
 		managerUsers.includes(interaction.user.id) ||
-		(interaction.inGuild() &&
+		(interaction.inCachedGuild() &&
 			(interaction.memberPermissions.has(PermissionFlagsBits.Administrator) ||
 				(managerRole && interaction.member.roles.cache.has(managerRole))));
 

@@ -1,6 +1,6 @@
 const fs = require("fs");
 const path = require("path");
-const { Collection } = require("discord.js");
+const { Collection, InteractionContextType } = require("discord.js");
 
 module.exports = (client) => {
 	// Swapped in only at the end so a failed reload keeps the old commands.
@@ -8,6 +8,7 @@ module.exports = (client) => {
 	client.loadCommands = (commandsPath) => {
 		const commands = new Collection();
 		const components = new Collection();
+		let failed = false;
 
 		const loadDir = (dir) => {
 			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -23,10 +24,12 @@ module.exports = (client) => {
 					command = require(fullPath);
 				} catch (error) {
 					console.error(`Skipping command ${fullPath}: ${error.message}`);
+					failed = true;
 					continue;
 				}
 				if (!command?.data?.name || typeof command.execute !== "function") {
 					console.error(`Invalid command file: ${fullPath}`);
+					failed = true;
 					continue;
 				}
 
@@ -47,6 +50,11 @@ module.exports = (client) => {
 		};
 
 		loadDir(commandsPath);
+		// registerCommands would deregister a command whose file broke on reload.
+		const lost = client.commands.filter((_, name) => !commands.has(name));
+		if (failed && lost.size) {
+			throw new Error(`Failed to load: ${[...lost.keys()].join(", ")}`);
+		}
 		client.commands = commands;
 		client.components = components;
 		console.log(`Loaded ${commands.size} commands from ${commandsPath}`);
@@ -54,7 +62,10 @@ module.exports = (client) => {
 
 	client.registerCommands = async () => {
 		await client.application.commands.set(
-			client.commands.map((command) => command.data.toJSON()),
+			client.commands.map((command) => ({
+				...command.data.toJSON(),
+				contexts: [InteractionContextType.Guild],
+			})),
 		);
 		console.log(`Registered ${client.commands.size} application commands.`);
 	};

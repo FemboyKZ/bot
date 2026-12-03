@@ -22,6 +22,7 @@ async function fetchMemberIds(group) {
 	for (let page = 1; page <= MAX_PAGES; page += 1) {
 		const res = await fetch(
 			`https://steamcommunity.com/groups/${encodeURIComponent(group)}/memberslistxml/?xml=1&p=${page}`,
+			{ signal: AbortSignal.timeout(15_000) },
 		);
 		if (!res.ok) throw new Error(`Steam responded ${res.status}`);
 

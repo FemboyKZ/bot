@@ -7,7 +7,6 @@ const {
 const fs = require("fs");
 const path = require("path");
 const mongoose = require("mongoose");
-const process = require("node:process");
 
 require("dotenv").config({ quiet: true, debug: false });
 
@@ -29,12 +28,10 @@ const client = new Client({
 		GatewayIntentBits.GuildIntegrations,
 		GatewayIntentBits.GuildInvites,
 		GatewayIntentBits.GuildMembers,
-		GatewayIntentBits.GuildMessagePolls,
 		GatewayIntentBits.GuildMessageReactions,
 		GatewayIntentBits.GuildMessages,
 		GatewayIntentBits.GuildModeration,
 		GatewayIntentBits.GuildScheduledEvents,
-		GatewayIntentBits.GuildVoiceStates,
 		GatewayIntentBits.GuildWebhooks,
 		GatewayIntentBits.Guilds,
 		GatewayIntentBits.MessageContent,
@@ -45,7 +42,6 @@ const client = new Client({
 		Partials.GuildScheduledEvent,
 		Partials.Message,
 		Partials.Reaction,
-		Partials.ThreadMember,
 		Partials.User,
 	],
 	presence: { status: "online", activities: [{ name: ":3" }] },

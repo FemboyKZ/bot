@@ -18,8 +18,7 @@ const {
 const cooldown = createCooldown(10000);
 
 const STATUS_MESSAGE = {
-	false:
-		"Unfortunately your unban request has been denied, you can request again later.",
+	false: "Unfortunately your unban request has been denied.",
 	true: "You have already been unbanned.",
 	null: "You have already requested, please check again later.",
 };
@@ -62,8 +61,6 @@ module.exports = {
 		.setDescription("Request to get unbanned from the servers"),
 
 	async execute(interaction) {
-		if (!interaction.guild) return;
-
 		const [statusData, data] = await Promise.all([
 			status.findOne({ User: interaction.user.id, Type: "unban" }),
 			schema.findOne({ Guild: interaction.guild.id, ID: "unban" }),

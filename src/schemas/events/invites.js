@@ -8,7 +8,7 @@ const invites = new Schema({
 	MaxUses: { type: Number, default: null },
 	Permanent: { type: Boolean, default: null },
 	Expires: { type: Date, default: null },
-	Created: { type: Date, default: Date.now },
+	Created: { type: Date, default: null },
 });
 
 module.exports = model("invites", invites);

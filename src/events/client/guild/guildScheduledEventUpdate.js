@@ -2,6 +2,9 @@ const { Events, GuildScheduledEventStatus } = require("discord.js");
 const { getAuditChannel } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
+// Mentions and timestamps don't render inside code spans.
+const code = (value) => `\`${String(value).slice(0, 480)}\``;
+
 const STATUS = {
 	[GuildScheduledEventStatus.Scheduled]: "Scheduled",
 	[GuildScheduledEventStatus.Active]: "Active",
@@ -17,14 +20,14 @@ module.exports = {
 		if (!newE?.guild) return;
 
 		const changes = [];
-		const push = (name, before, after) => {
-			if (before !== after) {
-				changes.push({
-					name,
-					value: `\`${(before ?? "none").toString().slice(0, 480)}\` → \`${(after ?? "none").toString().slice(0, 480)}\``,
-					inline: false,
-				});
-			}
+		const push = (name, before, after, format = code) => {
+			if (before === after) return;
+			const show = (value) => (value == null ? "none" : format(value));
+			changes.push({
+				name,
+				value: `${show(before)} → ${show(after)}`,
+				inline: false,
+			});
 		};
 
 		push("Name", oldE?.name, newE.name);
@@ -34,20 +37,16 @@ module.exports = {
 			STATUS[oldE?.status] ?? oldE?.status,
 			STATUS[newE.status] ?? newE.status,
 		);
+		const timestamp = (ms) => `<t:${Math.floor(ms / 1000)}:F>`;
 		push(
 			"Starts",
-			oldE?.scheduledStartTimestamp
-				? `<t:${Math.floor(oldE.scheduledStartTimestamp / 1000)}:F>`
-				: "none",
-			newE.scheduledStartTimestamp
-				? `<t:${Math.floor(newE.scheduledStartTimestamp / 1000)}:F>`
-				: "none",
+			oldE?.scheduledStartTimestamp,
+			newE.scheduledStartTimestamp,
+			timestamp,
 		);
-		push(
-			"Location",
-			oldE?.channelId ? `<#${oldE.channelId}>` : oldE?.entityMetadata?.location,
-			newE.channelId ? `<#${newE.channelId}>` : newE.entityMetadata?.location,
-		);
+		const location = (e) =>
+			e?.channelId ? `<#${e.channelId}>` : e?.entityMetadata?.location;
+		push("Location", location(oldE), location(newE), String);
 
 		if (!changes.length) return;
 

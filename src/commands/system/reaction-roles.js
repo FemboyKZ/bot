@@ -60,7 +60,6 @@ module.exports = {
 		const reply = (content) =>
 			interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
-		// The schema stores no channel, so the message must be in this channel.
 		const message = await channel.messages
 			.fetch(options.getString("message-id"))
 			.catch(() => null);
@@ -83,7 +82,7 @@ module.exports = {
 			if (!reacted) return reply(`\`${emoji}\` is not an emoji I can use.`);
 
 			const role = options.getRole("role");
-			await schema.create({ ...filter, Role: role.id });
+			await schema.create({ ...filter, Channel: channel.id, Role: role.id });
 			return interaction.reply({
 				embeds: [
 					fkzEmbed().setDescription(

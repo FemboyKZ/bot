@@ -3,6 +3,7 @@ const { model, Schema } = require("mongoose");
 const reactionRoles = new Schema({
 	Guild: { type: String, required: true },
 	Message: { type: String, required: true },
+	Channel: { type: String, default: null }, // null on older records
 	Emoji: { type: String, required: true },
 	Role: { type: String, required: true },
 });

@@ -32,11 +32,12 @@ const channelDoc = (channel) => ({
 	Topic: channel.topic ?? null,
 });
 
+// author needs ManageGuildExpressions or fetchAuthor; omitted so a stored one stays.
 const emojiDoc = (emoji) => ({
 	Guild: emoji.guild.id,
 	Emoji: emoji.id,
 	Name: emoji.name,
-	User: emoji.author?.id ?? null,
+	...(emoji.author && { User: emoji.author.id }),
 	Animated: emoji.animated,
 	Created: emoji.createdAt,
 	Image: emoji.imageURL({ size: 128 }),

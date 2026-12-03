@@ -1,4 +1,4 @@
-const { Events } = require("discord.js");
+const { Events, ApplicationCommandPermissionType } = require("discord.js");
 const { getAuditChannel } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
@@ -13,16 +13,15 @@ module.exports = {
 		const channel = await getAuditChannel(guild, client);
 		if (!channel) return;
 
-		const TYPE = { 1: "Role", 2: "User", 3: "Channel" };
+		const MENTION = {
+			[ApplicationCommandPermissionType.Role]: "@&",
+			[ApplicationCommandPermissionType.User]: "@",
+			[ApplicationCommandPermissionType.Channel]: "#",
+		};
 		const perms = (data.permissions || [])
 			.map((p) => {
-				const kind = TYPE[p.type] || "Target";
-				const mention =
-					p.type === 1
-						? `<@&${p.id}>`
-						: p.type === 2
-							? `<@${p.id}>`
-							: `<#${p.id}>`;
+				const kind = ApplicationCommandPermissionType[p.type] ?? "Target";
+				const mention = `<${MENTION[p.type] ?? "#"}${p.id}>`;
 				return `${kind} ${mention}: ${p.permission ? "allowed" : "denied"}`;
 			})
 			.join("\n");

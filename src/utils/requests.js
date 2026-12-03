@@ -60,7 +60,12 @@ async function submitRequest(
 			});
 		} catch (error) {
 			await msg.delete().catch(() => {});
-			throw error;
+			// Two modals opened before either was submitted.
+			if (error.code !== 11000) throw error;
+			return interaction.reply({
+				content: "You have already submitted this request.",
+				flags: MessageFlags.Ephemeral,
+			});
 		}
 	}
 

@@ -152,20 +152,23 @@ function safeFileName(name, i) {
  * @returns {Promise<{ files: AttachmentBuilder[], previewName: string|null }>}
  */
 async function prepareMediaUpload(media, guild) {
-	const limit = guild?.maximumUploadLimit ?? DEFAULT_UPLOAD_LIMIT;
 	const files = [];
 	let previewName = null;
+	// The upload limit doubles as the memory budget for all buffered files.
+	let budget = guild?.maximumUploadLimit ?? DEFAULT_UPLOAD_LIMIT;
 
 	for (let i = 0; i < media.length; i++) {
 		const m = media[i];
 		if (files.length >= MAX_REHOST_FILES) break;
-		if (m.size != null && m.size > limit) continue; // known-oversize, skip early
+		if (m.size != null && m.size > budget) continue; // known-oversize, skip early
 
 		try {
-			const res = await fetch(m.url);
+			const res = await fetch(m.url, { signal: AbortSignal.timeout(15_000) });
 			if (!res.ok) continue;
+			if (Number(res.headers.get("content-length")) > budget) continue;
 			const buf = Buffer.from(await res.arrayBuffer());
-			if (buf.length > limit) continue; // oversize after download
+			if (buf.length > budget) continue; // oversize after download
+			budget -= buf.length;
 
 			const name = safeFileName(m.name, i);
 			const file = new AttachmentBuilder(buf, { name });

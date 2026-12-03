@@ -3,8 +3,7 @@ const { getAuditChannel } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
-const UNKNOWN_AVATAR =
-	"https://files.femboykz.com/web/images/avatars/unknown.png?raw=1";
+const link = (label, url) => (url ? `[${label}](<${url}>)` : `${label}: none`);
 
 module.exports = {
 	name: Events.UserUpdate,
@@ -36,8 +35,8 @@ module.exports = {
 
 				const update = {};
 				if (nameChanged) update.Name = newUser.username;
-				if (avatarChanged) update.Avatar = newAvatar || UNKNOWN_AVATAR;
-				if (bannerChanged) update.Banner = newBanner || "";
+				if (avatarChanged) update.Avatar = newAvatar;
+				if (bannerChanged) update.Banner = newBanner;
 				// displayName follows the global name when the member has no nickname.
 				if (globalNameChanged || nameChanged) {
 					update.Displayname = member.displayName;
@@ -58,16 +57,14 @@ module.exports = {
 				if (nameChanged) {
 					embed.addFields({
 						name: "Username",
-						value: `**Before:** ${oldUser.username}\n**After:** ${newUser.username}`,
+						value: `\`${oldUser.username}\` → \`${newUser.username}\``,
 						inline: false,
 					});
 				}
 				if (globalNameChanged) {
 					embed.addFields({
 						name: "Display Name",
-						value: `**Before:** ${oldUser.globalName || "None"}\n**After:** ${
-							newUser.globalName || "None"
-						}`,
+						value: `\`${oldUser.globalName ?? "none"}\` → \`${newUser.globalName ?? "none"}\``,
 						inline: false,
 					});
 				}
@@ -83,9 +80,7 @@ module.exports = {
 				if (bannerChanged) {
 					embed.addFields({
 						name: "Banner",
-						value: `**Before:** ${oldUser.bannerURL({ size: 128 }) || "None"}\n**After:** ${
-							newBanner || "None"
-						}`,
+						value: `${link("Old", oldUser.bannerURL({ size: 128 }))}\n${link("New", newBanner)}`,
 						inline: true,
 					});
 				}

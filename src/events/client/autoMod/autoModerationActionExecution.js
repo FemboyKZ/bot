@@ -2,12 +2,6 @@ const { Events, AutoModerationActionType } = require("discord.js");
 const { getAuditChannel } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
-const ACTION = {
-	[AutoModerationActionType.BlockMessage]: "Block Message",
-	[AutoModerationActionType.SendAlertMessage]: "Send Alert",
-	[AutoModerationActionType.Timeout]: "Timeout",
-};
-
 module.exports = {
 	name: Events.AutoModerationActionExecution,
 	async execute(execution, client) {
@@ -27,7 +21,7 @@ module.exports = {
 				},
 				{
 					name: "Action",
-					value: ACTION[execution.action?.type] ?? "Unknown",
+					value: AutoModerationActionType[execution.action?.type] ?? "Unknown",
 					inline: true,
 				},
 			);

@@ -1,7 +1,7 @@
 const { model, Schema } = require("mongoose");
 
 const threads = new Schema({
-	Guild: { type: String, default: null },
+	Guild: { type: String, required: true },
 	Thread: { type: String, unique: true, required: true }, // ID
 	Name: { type: String, default: null },
 	Type: { type: Number, default: null }, // ChannelType

@@ -1,6 +1,7 @@
 services:
   bot:
     container_name: bot-fkz
+    build: .
     image: bot-fkz
     volumes:
       - ./:/app

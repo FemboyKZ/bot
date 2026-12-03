@@ -1,0 +1,43 @@
+const antiLink = require("../schemas/moderation/antiLink.js");
+
+// Bare domains only match common TLDs so text like "file.js" isn't a link.
+const LINK_REGEX =
+	/(https?:\/\/|www\.|discord\.gg\/|discord\.com\/invite\/|\b[a-z0-9-]+\.(?:com|net|org|io|gg|co|me|tv|xyz|ru|de|uk|us|eu|info|biz|app|dev|ly|link|site|online|shop|store|club|live|fun|top|pw|cc|to|tk|ml|ga|cf|gq|ws|su|cn)\b)/i;
+
+// For the ghost-ping check. Added before delete(): the event can arrive first.
+const removedIds = new Set();
+
+async function enforceAntiLink(message) {
+	if (
+		!message.guild ||
+		!message.author ||
+		message.author.bot ||
+		message.system ||
+		message.webhookId ||
+		!LINK_REGEX.test(message.content)
+	) {
+		return;
+	}
+
+	const config = await antiLink.findOne({ Guild: message.guild.id });
+	if (!config) return;
+
+	const member =
+		message.member ||
+		(await message.guild.members.fetch(message.author.id).catch(() => null));
+	if (!member || member.permissions.has(config.Perms)) return;
+
+	removedIds.add(message.id);
+	setTimeout(() => removedIds.delete(message.id), 60_000);
+	await message.delete();
+
+	const notice = await message.channel.send(
+		`${message.author}, you can't send links here!`,
+	);
+	setTimeout(() => notice.delete().catch(() => {}), 3000);
+}
+
+module.exports = {
+	enforceAntiLink,
+	removedByAntiLink: (id) => removedIds.has(id),
+};

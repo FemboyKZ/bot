@@ -3,7 +3,7 @@ const { model, Schema } = require("mongoose");
 const bans = new Schema({
 	Guild: { type: String, required: true },
 	User: { type: String, required: true },
-	Created: { type: Date, default: Date.now },
+	Created: { type: Date, default: null },
 	Reason: { type: String, default: null },
 });
 

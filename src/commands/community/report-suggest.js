@@ -50,8 +50,6 @@ module.exports = {
 		.setDescription("Report an issue, or suggest an idea/improvement."),
 
 	async execute(interaction) {
-		if (!interaction.guild) return;
-
 		const data = await schema.findOne({
 			Guild: interaction.guild.id,
 			ID: "report",

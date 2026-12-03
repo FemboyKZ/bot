@@ -56,6 +56,7 @@ module.exports = {
 							"The anti-ghostping system has been set up.",
 						),
 					],
+					flags: MessageFlags.Ephemeral,
 				});
 			}
 
@@ -70,6 +71,7 @@ module.exports = {
 							"The anti-ghostping system has been disabled.",
 						),
 					],
+					flags: MessageFlags.Ephemeral,
 				});
 			}
 
@@ -83,9 +85,7 @@ module.exports = {
 				if (!deletedCount) {
 					return reply("This member does not have any past ghostpings");
 				}
-				return interaction.reply({
-					content: `${user}'s ghostping count has been reset.`,
-				});
+				return reply(`${user}'s ghostping count has been reset.`);
 			}
 		}
 	},

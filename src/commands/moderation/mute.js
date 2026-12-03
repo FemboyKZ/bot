@@ -24,6 +24,7 @@ module.exports = {
 			option
 				.setName("reason")
 				.setDescription("Reason for the mute")
+				.setMaxLength(480)
 				.setRequired(false),
 		),
 
@@ -33,7 +34,7 @@ module.exports = {
 		const { guild } = interaction;
 		const user = interaction.options.getUser("user");
 		const reason =
-			interaction.options.getString("reason") || "No reason provided.";
+			interaction.options.getString("reason") || "No reason provided";
 		const reply = (content) =>
 			interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
@@ -49,19 +50,18 @@ module.exports = {
 		const role = guild.roles.cache.get(roleData.Role);
 		if (!role) return reply("Configured mute role no longer exists.");
 
-		const alreadyMuted = await mutes.exists({ Guild: guild.id, User: user.id });
-		if (!alreadyMuted) {
-			await mutes.create({
-				Guild: guild.id,
-				User: user.id,
-				Reason: reason,
-				Executor: interaction.user.id,
-			});
-		}
-		// Re-apply the role either way, in case it was removed by hand.
+		// Before the record so a failed add leaves none; also restores a removed role.
 		if (!member.roles.cache.has(role.id)) await member.roles.add(role);
 
-		if (alreadyMuted) return reply(`User <@${user.id}> is already muted.`);
+		if (await mutes.exists({ Guild: guild.id, User: user.id })) {
+			return reply(`User <@${user.id}> is already muted.`);
+		}
+		await mutes.create({
+			Guild: guild.id,
+			User: user.id,
+			Reason: reason,
+			Executor: interaction.user.id,
+		});
 		await reply(`User <@${user.id}> has been muted.`);
 
 		const channel = await getAuditChannel(guild, client);
