@@ -12,52 +12,29 @@ const {
 } = require("../../../utils/messageLog.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
+const MAX_LOGGED_LENGTH = 512;
+
 module.exports = {
 	name: Events.MessageUpdate,
 	async execute(oldMessage, newMessage, client) {
-		if (newMessage.partial) await newMessage.fetch().catch(() => null);
-		if (oldMessage.partial) await oldMessage.fetch().catch(() => null);
-
-		if (!newMessage.guild) return;
-		if (oldMessage.webhookId || newMessage.webhookId) return;
-		if (
-			oldMessage.author?.id === client.user.id ||
-			newMessage.author?.id === client.user.id
-		)
-			return;
+		// Uncached: no previous content (fetching returns the edited text).
+		if (oldMessage.partial || !newMessage.guild) return;
+		if (newMessage.webhookId || newMessage.author.id === client.user.id) return;
+		// Also emitted for embed unfurls and pins, which don't change the text.
 		if (oldMessage.content === newMessage.content) return;
 
+		const media = collectMedia(newMessage);
+		const reply = await resolveReply(newMessage);
+
+		const unloggable = [oldMessage.content, newMessage.content].some(
+			(content) => !content || content.length > MAX_LOGGED_LENGTH,
+		);
+
+		let sent = null;
 		const channel = await getAuditChannel(newMessage.guild, client);
-		if (!channel) return;
-
-		try {
-			const date = new Date();
-			const logData = await logs.findOne({
-				Guild: newMessage.guild.id,
-				Message: newMessage.id,
-			});
-
-			const media = collectMedia(newMessage);
-			const reply = await resolveReply(newMessage);
-
-			const isContentValid =
-				!oldMessage.content ||
-				!newMessage.content ||
-				oldMessage.content.length === 0 ||
-				newMessage.content.length === 0 ||
-				oldMessage.content.length > 512 ||
-				newMessage.content.length > 512;
-
-			const contentToLog = isContentValid
-				? "Edited Message Too long to Log."
-				: oldMessage.content || "Edited Message Failed to Log.";
-
-			const displayContent = isContentValid
-				? "`Message Too Long or null.`"
-				: `\`\`\`${oldMessage.content || "Unknown."}\`\`\` → \`\`\`${newMessage.content || "Unknown."}\`\`\``;
-
-			// Download + re-host media so the log keeps a permanent copy (tags `media`
-			// with rehosted/fileName, used by the field + preview below).
+		if (channel) {
+			// Download + re-host media so the log keeps a permanent copy (tags
+			// `media` with rehosted/fileName, used by the field + preview below).
 			const { files, previewName } = await prepareMediaUpload(
 				media,
 				newMessage.guild,
@@ -89,7 +66,9 @@ module.exports = {
 
 			embed.addFields({
 				name: "Edited Message",
-				value: displayContent,
+				value: unloggable
+					? "`Message Too Long or null.`"
+					: `\`\`\`${oldMessage.content}\`\`\` → \`\`\`${newMessage.content}\`\`\``,
 				inline: false,
 			});
 
@@ -107,41 +86,43 @@ module.exports = {
 				if (preview) embed.setImage(preview);
 			}
 
-			const sent = await channel.send({ embeds: [embed], files });
-			// Persist the re-hosted urls (live as long as the audit message) when the
-			// upload succeeded; otherwise fall back to the original CDN urls.
-			const storedImages = sent.attachments.size
-				? [...sent.attachments.values()].map((a) => a.url)
-				: mediaUrls(newMessage);
+			try {
+				sent = await channel.send({ embeds: [embed], files });
+			} catch (error) {
+				console.error("Error sending MessageUpdate log:", error);
+			}
+		}
 
-			if (!logData) {
-				await logs.create({
-					Guild: newMessage.guild.id,
+		// Persist the re-hosted urls (live as long as the audit message) when the
+		// upload succeeded; otherwise fall back to the original CDN urls.
+		const images = sent?.attachments.size
+			? [...sent.attachments.values()].map((a) => a.url)
+			: mediaUrls(newMessage);
+
+		// Content holds previous versions; messageDelete pushes the final one.
+		await logs.updateOne(
+			{ Guild: newMessage.guild.id, Message: newMessage.id },
+			{
+				$set: {
+					Images: images,
+					Edited: newMessage.editedAt ?? new Date(),
+				},
+				$push: {
+					Content: unloggable
+						? "Edited Message Too long to Log."
+						: oldMessage.content,
+				},
+				$inc: { Edits: 1 },
+				$setOnInsert: {
 					User: newMessage.author.id,
 					Channel: newMessage.channel.id,
-					Message: newMessage.id,
-					Content: [contentToLog],
-					Images: storedImages,
 					ReplyTo: reply?.messageId ?? null,
 					ReplyToUser: reply?.userId ?? null,
-					Created: oldMessage.createdAt,
-					Edited: newMessage.editedAt || date,
+					Created: newMessage.createdAt,
 					Deleted: null,
-					Edits: 1,
-				});
-			} else {
-				await logs.findOneAndUpdate(
-					{ Guild: newMessage.guild.id, Message: newMessage.id },
-					{
-						$push: { Content: contentToLog },
-						Images: storedImages,
-						Edited: newMessage.editedAt || date,
-						Edits: (logData.Edits || 0) + 1,
-					},
-				);
-			}
-		} catch (error) {
-			console.error("Error in MessageEdit event:", error);
-		}
+				},
+			},
+			{ upsert: true },
+		);
 	},
 };

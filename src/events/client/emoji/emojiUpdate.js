@@ -2,78 +2,41 @@ const { Events } = require("discord.js");
 const { getAuditChannel } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/emojis.js");
+const { emojiDoc } = require("../../../utils/docs.js");
 
 module.exports = {
 	name: Events.GuildEmojiUpdate,
 	async execute(oldEmoji, newEmoji, client) {
+		const filter = { Guild: newEmoji.guild.id, Emoji: newEmoji.id };
+		const doc = emojiDoc(newEmoji);
+		// author is only set after fetchAuthor; don't overwrite the stored one.
+		if (!doc.User) delete doc.User;
+		const logData = await logs.findOneAndUpdate(filter, doc, { upsert: true });
+
+		// Only renames are logged (role restriction edits are not).
+		if (oldEmoji.name === newEmoji.name) return;
+
 		const channel = await getAuditChannel(newEmoji.guild, client);
 		if (!channel) return;
 
-		const logData = await logs.findOne({
-			Guild: oldEmoji.guild.id,
-			Emoji: oldEmoji.id,
-		});
-
-		const image = newEmoji.imageURL({ size: 128 });
-
+		const authorId = newEmoji.author?.id ?? logData?.User;
 		const embed = fkzEmbed()
 			.setFooter({ text: `FKZ • ID: ${newEmoji.id}` })
 			.setTitle("Emoji Edited")
-			.addFields({
-				name: "Author:",
-				value: logData?.User ? `<@${logData.User}>` : "Unknown",
-				inline: false,
-			});
-		if (image) embed.setImage(image);
-
-		try {
-			if (!logData) {
-				await logs.create({
-					Guild: newEmoji.guild.id,
-					Emoji: newEmoji.id,
-					Name: oldEmoji.name || null,
-					User: oldEmoji.author?.id || null,
-					Animated: oldEmoji.animated ?? null,
-					Created: newEmoji.createdAt,
-					Image: image,
-				});
-			}
-
-			if (oldEmoji.name !== newEmoji.name) {
-				embed.addFields({
-					name: "Name:",
-					value: `\`${oldEmoji.name || "none"}\` →\`${
-						newEmoji.name || "Unknown"
-					}\``,
+			.setImage(newEmoji.imageURL({ size: 128 }))
+			.addFields(
+				{
+					name: "Author",
+					value: authorId ? `<@${authorId}>` : "Unknown",
 					inline: false,
-				});
-				if (logData) {
-					await logs.findOneAndUpdate(
-						{ Guild: oldEmoji.guild.id, Emoji: oldEmoji.id },
-						{ Name: newEmoji.name },
-					);
-				}
-				await channel.send({ embeds: [embed] });
-			}
-
-			if (oldEmoji.animated !== newEmoji.animated) {
-				embed.addFields({
-					name: "Animated:",
-					value: `\`${oldEmoji.animated ? "Yes" : "No"}\` →\`${
-						newEmoji.animated ? "Yes" : "No"
-					}\``,
+				},
+				{
+					name: "Name",
+					value: `\`${oldEmoji.name}\` → \`${newEmoji.name}\``,
 					inline: false,
-				});
-				if (logData) {
-					await logs.findOneAndUpdate(
-						{ Guild: oldEmoji.guild.id, Emoji: oldEmoji.id },
-						{ Animated: newEmoji.animated },
-					);
-				}
-				await channel.send({ embeds: [embed] });
-			}
-		} catch (error) {
-			console.error("Error in EmojiUpdate event:", error);
-		}
+				},
+			);
+
+		await channel.send({ embeds: [embed] });
 	},
 };

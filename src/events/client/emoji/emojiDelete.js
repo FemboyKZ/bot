@@ -6,28 +6,24 @@ const logs = require("../../../schemas/events/emojis.js");
 module.exports = {
 	name: Events.GuildEmojiDelete,
 	async execute(emoji, client) {
-		const channel = await getAuditChannel(emoji.guild, client);
-		if (!channel) return;
-
-		const logData = await logs.findOne({
+		const logData = await logs.findOneAndDelete({
 			Guild: emoji.guild.id,
 			Emoji: emoji.id,
 		});
 
-		const image = emoji.imageURL({ size: 128 }) || logData?.Image;
+		const channel = await getAuditChannel(emoji.guild, client);
+		if (!channel) return;
 
+		const authorId = emoji.author?.id ?? logData?.User;
 		const embed = fkzEmbed()
 			.setFooter({ text: `FKZ • ID: ${emoji.id}` })
 			.setTitle("Emoji Deleted")
+			.setImage(emoji.imageURL({ size: 128 }))
 			.addFields(
-				{
-					name: "Name",
-					value: emoji.name || logData?.Name || "Unknown",
-					inline: false,
-				},
+				{ name: "Name", value: emoji.name, inline: false },
 				{
 					name: "Author",
-					value: logData?.User ? `<@${logData.User}>` : "Unknown",
+					value: authorId ? `<@${authorId}>` : "Unknown",
 					inline: false,
 				},
 				{
@@ -36,14 +32,7 @@ module.exports = {
 					inline: false,
 				},
 			);
-		if (image) embed.setImage(image);
-		try {
-			if (logData) {
-				await logs.deleteMany({ Guild: emoji.guild.id, Emoji: emoji.id });
-			}
-			await channel.send({ embeds: [embed] });
-		} catch (error) {
-			console.error("Error in EmojiDelete event:", error);
-		}
+
+		await channel.send({ embeds: [embed] });
 	},
 };

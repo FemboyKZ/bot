@@ -52,9 +52,8 @@ module.exports = {
 				if (!channel) continue;
 
 				const embed = fkzEmbed()
-					.setAuthor({ name: `${newUser.tag} (${newUser.id})` })
-					.setTitle("User Profile Updated")
-					.setTimestamp();
+					.setAuthor({ name: `${newUser.username} (${newUser.id})` })
+					.setTitle("User Profile Updated");
 
 				if (nameChanged) {
 					embed.addFields({

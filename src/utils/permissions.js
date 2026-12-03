@@ -10,7 +10,7 @@ const { PermissionFlagsBits, MessageFlags } = require("discord.js");
  * @returns {Promise<boolean>}
  */
 async function requireAdmin(interaction) {
-	if (interaction.member?.permissions?.has(PermissionFlagsBits.Administrator)) {
+	if (interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
 		return true;
 	}
 	await interaction

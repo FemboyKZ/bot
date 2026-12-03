@@ -1,44 +1,51 @@
 const { Collection, Events } = require("discord.js");
-require("dotenv").config({ quiet: true, debug: false });
 const autoroles = require("../../../schemas/autoRoles.js");
 const mutes = require("../../../schemas/moderation/mutes.js");
 const muteRoles = require("../../../schemas/moderation/muteRoles.js");
 const { getAuditChannel } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
+const { memberDoc } = require("../../../utils/docs.js");
 
 const UNKNOWN_AVATAR =
 	"https://files.femboykz.com/web/images/avatars/unknown.png?raw=1";
 
+async function findUsedInvite(guild, client) {
+	try {
+		const invites = await guild.invites.fetch();
+		const cached = client.invites.get(guild.id) ?? new Collection();
+		client.invites.set(
+			guild.id,
+			new Collection(invites.map((i) => [i.code, i.uses])),
+		);
+		return invites.find((i) => i.uses > (cached.get(i.code) ?? 0)) ?? null;
+	} catch (error) {
+		console.error("Failed to fetch invites (missing ManageGuild?):", error);
+		return null;
+	}
+}
+
 module.exports = {
 	name: Events.GuildMemberAdd,
 	async execute(member, client) {
-		if (!member || !client) {
-			return;
-		}
+		const { guild } = member;
 
 		// Auto roles
-		const autoroleData = await autoroles.findOne({ Guild: member.guild.id });
-		if (autoroleData && autoroleData.Roles.length) {
-			for (const roleId of autoroleData.Roles) {
-				const role = member.guild.roles.cache.get(roleId);
-				if (!role) continue;
-				try {
-					await member.roles.add(role);
-				} catch (e) {
-					console.error(`Failed to add autorole ${roleId}:`, e);
-				}
+		const autoroleData = await autoroles.findOne({ Guild: guild.id });
+		for (const roleId of autoroleData?.Roles ?? []) {
+			const role = guild.roles.cache.get(roleId);
+			if (!role) continue;
+			try {
+				await member.roles.add(role);
+			} catch (e) {
+				console.error(`Failed to add autorole ${roleId}:`, e);
 			}
 		}
 
 		// Re-apply mute role on rejoin.
-		const muteData = await mutes.findOne({
-			Guild: member.guild.id,
-			User: member.user.id,
-		});
-		if (muteData) {
-			const muteRole = await muteRoles.findOne({ Guild: member.guild.id });
-			const role = muteRole && member.guild.roles.cache.get(muteRole.Role);
+		if (await mutes.exists({ Guild: guild.id, User: member.id })) {
+			const muteRole = await muteRoles.findOne({ Guild: guild.id });
+			const role = muteRole && guild.roles.cache.get(muteRole.Role);
 			if (role) {
 				try {
 					await member.roles.add(role);
@@ -48,111 +55,48 @@ module.exports = {
 			}
 		}
 
-		const channel = await getAuditChannel(member.guild, client);
+		const invite = await findUsedInvite(guild, client);
+
+		// memberDoc resets Left/LeftAt, so a returning member is re-flagged.
+		await logs.updateOne(
+			{ Guild: guild.id, User: member.id },
+			memberDoc(member),
+			{
+				upsert: true,
+			},
+		);
+
+		const channel = await getAuditChannel(guild, client);
 		if (!channel) return;
 
-		const logData = await logs.findOne({
-			Guild: member.guild.id,
-			User: member.user.id,
-		});
-
-		// Invite tracking
-		let invite = null;
-		try {
-			const newInvites = await member.guild.invites.fetch();
-			const oldInvites =
-				client.invites?.get(member.guild.id) || new Collection();
-
-			invite = newInvites.find((i) => i.uses > (oldInvites.get(i.code) ?? 0));
-
-			if (client.invites) {
-				client.invites.set(
-					member.guild.id,
-					new Collection(newInvites.map((i) => [i.code, i.uses])),
-				);
-			}
-		} catch (e) {
-			console.error("Failed to fetch invites (missing ManageGuild?):", e);
-		}
-
-		const date = new Date();
-
+		const inviterId = invite?.inviterId;
 		const embed = fkzEmbed()
 			.setTitle(`${member.user.username} Has Joined the Server!`)
-			.setFooter({ text: `FKZ • ID: ${member.user.id}` })
+			.setFooter({ text: `FKZ • ID: ${member.id}` })
 			.setAuthor({
 				name: "Member Joined",
 				iconURL: member.user.avatarURL({ size: 256 }) || UNKNOWN_AVATAR,
 			})
-			.addFields({
-				name: "User",
-				value: `<@${member.user.id}> - \`${member.user.username}\``,
-				inline: true,
-			});
+			.addFields(
+				{
+					name: "User",
+					value: `<@${member.id}> - \`${member.user.username}\``,
+					inline: true,
+				},
+				{
+					name: "Inviter",
+					value: inviterId ? `<@${inviterId}>` : "None",
+					inline: false,
+				},
+				{
+					name: "Invite",
+					value: invite
+						? `<https://discord.gg/${invite.code}>`
+						: "Unknown / Vanity",
+					inline: false,
+				},
+			);
 
-		try {
-			if (!logData) {
-				await logs.create({
-					Guild: member.guild.id,
-					User: member.user.id,
-					Name: member.user.username,
-					Nickname: member.nickname || member.user.username,
-					Displayname: member.displayName,
-					Avatar: member.user.displayAvatarURL({ size: 128 }),
-					Banner: member.user.bannerURL({ size: 128 }) || null,
-					Roles: member.roles.cache.map((role) => role.id) || [],
-					Joined: member.joinedAt || date,
-					Created: member.user.createdAt,
-				});
-			} else {
-				// Returning member
-				await logs.updateOne(
-					{ Guild: member.guild.id, User: member.user.id },
-					{
-						Name: member.user.username,
-						Nickname: member.nickname || member.user.username,
-						Displayname: member.displayName,
-						Avatar: member.user.displayAvatarURL({ size: 128 }),
-						Banner: member.user.bannerURL({ size: 128 }) || null,
-						Joined: member.joinedAt || date,
-						Left: false,
-						LeftAt: null,
-					},
-				);
-			}
-
-			if (invite && invite.inviter) {
-				const inviter = await client.users.fetch(invite.inviter.id);
-				embed.addFields(
-					{
-						name: "Inviter",
-						value: `${inviter}`,
-						inline: false,
-					},
-					{
-						name: "Invite",
-						value: `<https://discord.gg/${invite.code}>`,
-						inline: false,
-					},
-				);
-			} else {
-				embed.addFields(
-					{
-						name: "Inviter",
-						value: "None",
-						inline: false,
-					},
-					{
-						name: "Invite",
-						value: "Unknown / Vanity",
-						inline: false,
-					},
-				);
-			}
-
-			await channel.send({ embeds: [embed] });
-		} catch (error) {
-			console.error("Error in guildMemberAdd event:", error);
-		}
+		await channel.send({ embeds: [embed] });
 	},
 };

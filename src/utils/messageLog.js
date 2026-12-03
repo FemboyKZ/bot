@@ -1,4 +1,8 @@
-const { MessageType, AttachmentBuilder } = require("discord.js");
+const {
+	MessageType,
+	AttachmentBuilder,
+	StickerFormatType,
+} = require("discord.js");
 
 // Embed field value hard cap.
 const FIELD_MAX = 1024;
@@ -6,6 +10,13 @@ const FIELD_MAX = 1024;
 const MAX_REHOST_FILES = 10;
 // Fallback upload limit when guild value is unavailable (10 MiB, tier 0).
 const DEFAULT_UPLOAD_LIMIT = 10 * 1024 * 1024;
+
+const STICKER_CONTENT_TYPE = {
+	[StickerFormatType.PNG]: "image/png",
+	[StickerFormatType.APNG]: "image/png",
+	[StickerFormatType.GIF]: "image/gif",
+	[StickerFormatType.Lottie]: "application/json",
+};
 
 /**
  * Collect every media item on a message: attachments + stickers.
@@ -23,18 +34,22 @@ function collectMedia(message) {
 			url: a.url,
 			contentType: a.contentType || null,
 			size: a.size ?? null,
-			isImage: a.contentType?.startsWith("image/") || a.width != null,
+			// width alone is not enough: videos have dimensions too.
+			isImage: a.contentType
+				? a.contentType.startsWith("image/")
+				: /\.(png|jpe?g|gif|webp)$/i.test(a.name ?? ""),
 			spoiler: a.spoiler ?? false,
 		});
 	}
 
 	for (const s of message.stickers.values()) {
+		const contentType = STICKER_CONTENT_TYPE[s.format] ?? null;
 		media.push({
 			name: `${s.name} (sticker)`,
 			url: s.url,
-			contentType: "image/png",
+			contentType,
 			size: null,
-			isImage: true,
+			isImage: contentType?.startsWith("image/") ?? false,
 			spoiler: false,
 		});
 	}

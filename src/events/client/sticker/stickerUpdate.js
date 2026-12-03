@@ -2,95 +2,41 @@ const { Events } = require("discord.js");
 const { getAuditChannel } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/stickers.js");
+const { stickerDoc } = require("../../../utils/docs.js");
+
+const show = (value) => `\`${String(value ?? "none").slice(0, 480)}\``;
 
 module.exports = {
 	name: Events.GuildStickerUpdate,
 	async execute(oldSticker, newSticker, client) {
+		await logs.updateOne(
+			{ Guild: newSticker.guildId, Sticker: newSticker.id },
+			stickerDoc(newSticker),
+			{ upsert: true },
+		);
+
+		const changes = [
+			["Name", "name"],
+			["Description", "description"],
+			["Tags", "tags"],
+			["Available", "available"],
+		]
+			.filter(([, key]) => oldSticker[key] !== newSticker[key])
+			.map(([name, key]) => ({
+				name,
+				value: `${show(oldSticker[key])} → ${show(newSticker[key])}`,
+				inline: false,
+			}));
+		if (!changes.length) return;
+
 		const channel = await getAuditChannel(newSticker.guild, client);
 		if (!channel) return;
 
-		const logData = await logs.findOne({
-			Guild: newSticker.guild.id,
-			Sticker: newSticker.id,
-		});
-
 		const embed = fkzEmbed()
 			.setFooter({ text: `FKZ • ID: ${newSticker.id}` })
-			.setTitle("Sticker Edited");
+			.setTitle("Sticker Edited")
+			.addFields(changes);
 
-		try {
-			if (!logData) {
-				await logs.create({
-					Guild: newSticker.guild.id,
-					Sticker: newSticker.id,
-					Name: newSticker.name,
-					Description: newSticker.description,
-					Created: newSticker.createdAt,
-					Available: newSticker.available,
-				});
-			}
-
-			if (oldSticker.name !== newSticker.name) {
-				embed.addFields({
-					name: "Name",
-					value: `\`${oldSticker.name}\` → \`${newSticker.name}\``,
-					inline: false,
-				});
-				if (logData) {
-					await logs.findOneAndUpdate(
-						{
-							Guild: newSticker.guild.id,
-							Sticker: newSticker.id,
-						},
-						{
-							Name: newSticker.name,
-						},
-					);
-				}
-				await channel.send({ embeds: [embed] });
-			}
-
-			if (oldSticker.description !== newSticker.description) {
-				embed.addFields({
-					name: "Description",
-					value: `\`${(oldSticker.description || "none").slice(0, 480)}\` → \`${(newSticker.description || "none").slice(0, 480)}\``,
-					inline: false,
-				});
-				if (logData) {
-					await logs.findOneAndUpdate(
-						{
-							Guild: newSticker.guild.id,
-							Sticker: newSticker.id,
-						},
-						{
-							Description: newSticker.description,
-						},
-					);
-				}
-				await channel.send({ embeds: [embed] });
-			}
-
-			if (oldSticker.available !== newSticker.available) {
-				embed.addFields({
-					name: "Available",
-					value: `\`${oldSticker.available}\` → \`${newSticker.available}\``,
-					inline: false,
-				});
-				if (logData) {
-					await logs.findOneAndUpdate(
-						{
-							Guild: newSticker.guild.id,
-							Sticker: newSticker.id,
-						},
-						{
-							Available: newSticker.available,
-						},
-					);
-				}
-				await channel.send({ embeds: [embed] });
-			}
-		} catch (error) {
-			console.error("Error in StickerUpdate event:", error);
-		}
+		await channel.send({ embeds: [embed] });
 	},
 };

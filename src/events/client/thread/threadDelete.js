@@ -6,64 +6,43 @@ const logs = require("../../../schemas/events/threads.js");
 module.exports = {
 	name: Events.ThreadDelete,
 	async execute(thread, client) {
-		const channel = await getAuditChannel(thread.guild, client);
-		if (!channel) return;
-
-		const logData = await logs.findOne({
+		const logData = await logs.findOneAndDelete({
 			Guild: thread.guild.id,
 			Thread: thread.id,
 		});
 
+		const channel = await getAuditChannel(thread.guild, client);
+		if (!channel) return;
+
+		// Uncached threads arrive with ids only.
+		const ownerId = thread.ownerId ?? logData?.User;
+		const parentId = thread.parentId ?? logData?.Parent;
 		const embed = fkzEmbed()
 			.setFooter({ text: `FKZ • ID: ${thread.id}` })
 			.setTitle("Thread Deleted")
 			.addFields(
 				{
 					name: "Name",
-					value: `${thread.name}`,
+					value: thread.name ?? logData?.Name ?? "unknown",
 					inline: false,
 				},
 				{
 					name: "Creator",
-					value: thread.ownerId
-						? `<@${thread.ownerId}>`
-						: logData?.User
-							? `<@${logData.User}>`
-							: "unknown",
+					value: ownerId ? `<@${ownerId}>` : "unknown",
 					inline: false,
 				},
 				{
 					name: "Channel",
-					value: thread.parentId
-						? `<#${thread.parentId}>`
-						: logData?.Parent
-							? `<#${logData.Parent}>`
-							: "none",
+					value: parentId ? `<#${parentId}>` : "none",
 					inline: false,
 				},
 				{
 					name: "Auto Archive Time",
-					value: `${thread.autoArchiveDuration || logData?.Auto || "unknown"}`,
-					inline: false,
-				},
-				{
-					name: "Link",
-					value: `${thread.url}`,
+					value: `${thread.autoArchiveDuration ?? logData?.Auto ?? "unknown"}`,
 					inline: false,
 				},
 			);
 
-		try {
-			if (logData) {
-				await logs.deleteMany({
-					Guild: thread.guild.id,
-					Thread: thread.id,
-				});
-			}
-
-			await channel.send({ embeds: [embed] });
-		} catch (error) {
-			console.log("Error in ThreadDelete event:", error);
-		}
+		await channel.send({ embeds: [embed] });
 	},
 };

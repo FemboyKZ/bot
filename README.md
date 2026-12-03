@@ -30,7 +30,7 @@ If you wish to help with this feel free to open prs.
 
 ### Auditlogs
 
-Database(MongoDB) / Discord Embeds
+Database(MongoDB) / Discord Embeds, enabled per server with `/audit-logs setup`
 
 - Interactions (commands, buttons, selects)
 - Automod (rules, actions, enabled/disabled)
@@ -73,12 +73,11 @@ Database(MongoDB) / Discord Embeds
 ### CS2/CS:GO Managment
 
 - Dathost API (restart, start, stop)
-- Local commands on dedicated server (start, stop, restart, update, force-update)
+- Remote LinuxGSM or Docker servers over SSH (start, stop, restart)
 
 ### Misc / FKZ Specific
 
 - Log bot joing/leaving guilds
 - Whitelist system (setup/disable, requests, status check, responses)
-- Vip system (setup/disable, set/update codes, claim/gift codes)
 - Unban system (setup/disable, requests)
 - Command for fetching members of a Steam Group and writing it in a TXT file

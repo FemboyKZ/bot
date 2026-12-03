@@ -9,41 +9,26 @@ const UNKNOWN_AVATAR =
 module.exports = {
 	name: Events.GuildMemberRemove,
 	async execute(member, client) {
-		if (!member || !client) {
-			return;
-		}
+		// Flag as left instead of deleting the record.
+		const logData = await logs.findOneAndUpdate(
+			{ Guild: member.guild.id, User: member.id },
+			{ Left: true, LeftAt: new Date() },
+		);
 
 		const channel = await getAuditChannel(member.guild, client);
 		if (!channel) return;
 
-		const logData = await logs.findOne({
-			Guild: member.guild.id,
-			User: member.user.id,
-		});
-
 		const embed = fkzEmbed()
 			.setTitle(`${member.user.username} has left the server`)
-			.setDescription(`<@${member.user.id}> has left the Server`);
+			.setDescription(`<@${member.id}> has left the Server`)
+			.setAuthor({
+				name: `Member Left`,
+				iconURL:
+					member.user.avatarURL({ size: 256 }) ||
+					logData?.Avatar ||
+					UNKNOWN_AVATAR,
+			});
 
-		embed.setAuthor({
-			name: `Member Left`,
-			iconURL:
-				member.user.avatarURL({ size: 256 }) ||
-				logData?.Avatar ||
-				UNKNOWN_AVATAR,
-		});
-
-		try {
-			if (logData) {
-				// Flag as left instead of deleting the record.
-				await logs.updateOne(
-					{ Guild: member.guild.id, User: member.user.id },
-					{ Left: true, LeftAt: new Date() },
-				);
-			}
-			await channel.send({ embeds: [embed] });
-		} catch (error) {
-			console.error(`Error in guildMemberRemove event:`, error);
-		}
+		await channel.send({ embeds: [embed] });
 	},
 };

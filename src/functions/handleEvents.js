@@ -2,39 +2,35 @@ const fs = require("fs");
 const path = require("path");
 
 module.exports = (client) => {
-	client.handleEvents = async (eventsPath) => {
-		const loadDir = (dir) => {
-			const files = fs.readdirSync(path.join(eventsPath, dir));
-			for (const file of files) {
-				const fullPath = path.join(eventsPath, dir, file);
-				const stat = fs.statSync(fullPath);
-
-				if (stat.isDirectory()) {
-					loadDir(path.join(dir, file));
-				} else {
-					try {
-						const event = require(fullPath);
-
-						if (!event.name || !event.execute) {
-							console.error(`Invalid event file: ${event.name}`);
-							continue;
-						}
-
-						if (event.once) {
-							client.once(event.name, (...args) =>
-								event.execute(...args, client),
-							);
-						} else {
-							client.on(event.name, (...args) =>
-								event.execute(...args, client),
-							);
-						}
-					} catch (error) {
-						console.error(`Error loading event file`, error);
-					}
-				}
+	// Same signature for every emitter: execute(...args, client).
+	client.loadEvents = (dir, emitter) => {
+		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+			const fullPath = path.join(dir, entry.name);
+			if (entry.isDirectory()) {
+				client.loadEvents(fullPath, emitter);
+				continue;
 			}
-		};
-		loadDir(".");
+			if (!entry.name.endsWith(".js")) continue;
+
+			let event;
+			try {
+				event = require(fullPath);
+			} catch (error) {
+				console.error(`Failed to load event file ${fullPath}:`, error);
+				continue;
+			}
+			if (!event.name || typeof event.execute !== "function") {
+				console.error(`Invalid event file: ${fullPath}`);
+				continue;
+			}
+
+			const listener = (...args) =>
+				Promise.resolve()
+					.then(() => event.execute(...args, client))
+					.catch((error) =>
+						console.error(`Error in "${event.name}" handler:`, error),
+					);
+			emitter[event.once ? "once" : "on"](event.name, listener);
+		}
 	};
 };

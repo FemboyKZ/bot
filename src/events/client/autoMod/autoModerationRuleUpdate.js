@@ -2,124 +2,44 @@ const { Events } = require("discord.js");
 const { getAuditChannel } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/automodRules.js");
+const { automodRuleDoc } = require("../../../utils/docs.js");
 
-// TODO: make this not shit
+const show = (value) => `\`${String(value || "None").slice(0, 480)}\``;
+const actions = (doc) => doc.Actions.map((a) => a.Type).join(", ");
 
 module.exports = {
 	name: Events.AutoModerationRuleUpdate,
-	async execute(oldAutoModerationRule, newAutoModerationRule, client) {
-		const channel = await getAuditChannel(newAutoModerationRule.guild, client);
+	async execute(oldRule, newRule, client) {
+		const next = automodRuleDoc(newRule);
+		// oldRule is null when uncached; fall back to the stored record.
+		const prev = oldRule
+			? automodRuleDoc(oldRule)
+			: await logs.findOne({ Rule: newRule.id }).lean();
+		await logs.updateOne({ Rule: newRule.id }, next, { upsert: true });
+		if (!prev) return;
+
+		const changes = [
+			["Name", (d) => d.Name],
+			["Enabled?", (d) => String(d.Enabled)],
+			["Trigger", (d) => d.Triggers[0]?.Type],
+			["Actions", actions],
+		]
+			.filter(([, get]) => get(prev) !== get(next))
+			.map(([name, get]) => ({
+				name,
+				value: `${show(get(prev))}  →  ${show(get(next))}`,
+				inline: false,
+			}));
+		if (!changes.length) return;
+
+		const channel = await getAuditChannel(newRule.guild, client);
 		if (!channel) return;
 
 		const embed = fkzEmbed()
 			.setTitle("Automod Rule Updated")
-			.setFooter({ text: `FKZ • ID: ${newAutoModerationRule.id}` });
+			.setFooter({ text: `FKZ • ID: ${newRule.id}` })
+			.addFields(changes);
 
-		const logData = await logs.findOne({
-			Guild: newAutoModerationRule.guild.id,
-			Rule: newAutoModerationRule.id,
-		});
-
-		try {
-			if (!logData) {
-				await logs.create({
-					Guild: newAutoModerationRule.guild.id,
-					Name: newAutoModerationRule.name,
-					Rule: newAutoModerationRule.id,
-					User: newAutoModerationRule.creatorId,
-					Trigger: newAutoModerationRule.triggerType,
-					Action: newAutoModerationRule.actions?.[0]?.type ?? null,
-					Enabled: newAutoModerationRule.enabled,
-				});
-			}
-
-			if (oldAutoModerationRule.name !== newAutoModerationRule.name) {
-				embed.addFields({
-					name: "Name",
-					value: `\`${oldAutoModerationRule.name || "None"}\`  →  \`${newAutoModerationRule.name || "None"}\``,
-					inline: false,
-				});
-				if (logData) {
-					await logs.findOneAndUpdate(
-						{
-							Guild: newAutoModerationRule.guild?.id,
-							Rule: newAutoModerationRule.id,
-						},
-						{ Name: newAutoModerationRule.name },
-					);
-				}
-				await channel.send({ embeds: [embed] });
-			}
-
-			/*
-      if (oldAutoModerationRule.actions !== newAutoModerationRule.actions) {
-        embed.addFields(
-          {
-            name: "Old Rules",
-            value: oldAutoModerationRule.actions[0].type
-              ? logData.Action
-              : "None",
-            inline: false,
-          },
-          {
-            name: "New Rules",
-            value: newAutoModerationRule.actions[0].type || "None",
-            inline: false,
-          },
-        );
-        if (logData) {
-          await logs.findOneAndUpdate(
-            {
-              Guild: newAutoModerationRule.guild?.id,
-              Rule: newAutoModerationRule.id,
-            },
-            { Action: newAutoModerationRule.actions[0].type },
-          );
-        }
-
-        await channel.send({ embeds: [embed] });
-      }
-      */
-
-			if (oldAutoModerationRule.enabled !== newAutoModerationRule.enabled) {
-				embed.addFields({
-					name: "Enabled?",
-					value: `\`${oldAutoModerationRule.enabled}\`  →  \`${newAutoModerationRule.enabled}\``,
-					inline: false,
-				});
-				if (logData) {
-					await logs.findOneAndUpdate(
-						{
-							Guild: newAutoModerationRule.guild?.id,
-							Rule: newAutoModerationRule.id,
-						},
-						{ Enabled: newAutoModerationRule.enabled },
-					);
-				}
-				await channel.send({ embeds: [embed] });
-			}
-
-			if (
-				oldAutoModerationRule.triggerType !== newAutoModerationRule.triggerType
-			) {
-				embed.addFields({
-					name: "Trigger",
-					value: `\`${oldAutoModerationRule.triggerType ?? "None"}\`  →  \`${newAutoModerationRule.triggerType ?? "None"}\``,
-					inline: false,
-				});
-				if (logData) {
-					await logs.findOneAndUpdate(
-						{
-							Guild: newAutoModerationRule.guild?.id,
-							Rule: newAutoModerationRule.id,
-						},
-						{ Trigger: newAutoModerationRule.triggerType },
-					);
-				}
-				await channel.send({ embeds: [embed] });
-			}
-		} catch (error) {
-			console.error("Error in AutoModRuleUpdate event:", error);
-		}
+		await channel.send({ embeds: [embed] });
 	},
 };

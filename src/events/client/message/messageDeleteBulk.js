@@ -8,15 +8,18 @@ module.exports = {
 	async execute(messages, channel, client) {
 		if (!channel?.guild) return;
 
+		// Flag any messages we already had on record as deleted.
+		await logs.updateMany(
+			{ Guild: channel.guild.id, Message: { $in: [...messages.keys()] } },
+			{ Deleted: new Date() },
+		);
+
 		const auditChannel = await getAuditChannel(channel.guild, client);
 		if (!auditChannel) return;
 
-		const date = new Date();
-		const list = [...messages.values()];
-
 		// (skip partials/webhooks/bots we can't resolve).
 		const byAuthor = new Map();
-		for (const msg of list) {
+		for (const msg of messages.values()) {
 			const author = msg.author;
 			if (!author) continue;
 			const key = `<@${author.id}> - \`${author.username}\``;
@@ -39,18 +42,6 @@ module.exports = {
 				{ name: "Authors", value: breakdown, inline: false },
 			);
 
-		try {
-			// Flag any messages we already had on record as deleted.
-			const ids = list.map((m) => m.id);
-			if (ids.length) {
-				await logs.updateMany(
-					{ Guild: channel.guild.id, Message: { $in: ids } },
-					{ Deleted: date },
-				);
-			}
-			await auditChannel.send({ embeds: [embed] });
-		} catch (error) {
-			console.error("Error in MessageBulkDelete event:", error);
-		}
+		await auditChannel.send({ embeds: [embed] });
 	},
 };

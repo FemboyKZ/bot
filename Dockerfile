@@ -3,11 +3,11 @@ FROM node:26-alpine AS builder
 
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 
 FROM node:26-alpine
 
-RUN apk add --no-cache dumb-init curl sshpass openssh sudo
+RUN apk add --no-cache dumb-init sshpass openssh-client
 RUN addgroup -g 1010 -S nodejs && \
     adduser -S nodejs -u 1010
 

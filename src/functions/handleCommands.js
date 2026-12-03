@@ -1,68 +1,61 @@
 const fs = require("fs");
 const path = require("path");
-const process = require("node:process");
-const { REST } = require("@discordjs/rest");
-const { Routes } = require("discord-api-types/v10");
+const { Collection } = require("discord.js");
 
 module.exports = (client) => {
-	client.loadCommands = async (commandsPath) => {
-		client.commandArray = [];
-		client.commands.clear();
+	// Swapped in only at the end so a failed reload keeps the old commands.
+	// `components` maps customId prefixes to handlers (see interactionCreate).
+	client.loadCommands = (commandsPath) => {
+		const commands = new Collection();
+		const components = new Collection();
 
-		const loadCommands = (dir) => {
-			const files = fs.readdirSync(dir);
-			for (const file of files) {
-				const fullPath = path.join(dir, file);
-				const stat = fs.statSync(fullPath);
+		const loadDir = (dir) => {
+			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+				const fullPath = path.join(dir, entry.name);
+				if (entry.isDirectory()) {
+					loadDir(fullPath);
+					continue;
+				}
+				if (!entry.name.endsWith(".js")) continue;
 
-				if (stat.isDirectory()) {
-					loadCommands(fullPath);
-				} else if (file.endsWith(".js")) {
-					const command = require(fullPath);
+				let command;
+				try {
+					command = require(fullPath);
+				} catch (error) {
+					console.error(`Skipping command ${fullPath}: ${error.message}`);
+					continue;
+				}
+				if (!command?.data?.name || typeof command.execute !== "function") {
+					console.error(`Invalid command file: ${fullPath}`);
+					continue;
+				}
 
-					if (!command.data || !command.data.name || !command.data.toJSON) {
-						console.error(`Invalid command file`);
+				commands.set(command.data.name, command);
+				for (const [customId, handler] of Object.entries(
+					command.components ?? {},
+				)) {
+					const existing = components.get(customId);
+					if (existing && existing !== handler) {
+						console.error(
+							`Component "${customId}" from ${command.data.name} conflicts with another command`,
+						);
 						continue;
 					}
-
-					client.commands.set(command.data.name, command);
-					client.commandArray.push(command.data.toJSON());
-					// console.log(`Loaded command: ${command.data.name}`);
+					components.set(customId, handler);
 				}
 			}
 		};
 
-		console.log(`Starting to load commands from: ${commandsPath}`);
-		loadCommands(commandsPath);
-		console.log(
-			`Finished loading commands. Total commands: ${client.commandArray.length}`,
-		);
+		loadDir(commandsPath);
+		client.commands = commands;
+		client.components = components;
+		console.log(`Loaded ${commands.size} commands from ${commandsPath}`);
 	};
 
 	client.registerCommands = async () => {
-		if (!process.env.TOKEN) {
-			throw new Error("Bot token is not set.");
-		}
-
-		if (!client.user?.id) {
-			throw new Error("Client user ID not available. Client not ready?");
-		}
-
-		const rest = new REST({ version: "10" }).setToken(process.env.TOKEN);
-
-		try {
-			console.log(
-				`Refreshing application (/) commands for client ${client.user.id}...`,
-			);
-
-			await rest.put(Routes.applicationCommands(client.user.id), {
-				body: client.commandArray,
-			});
-
-			console.log("Successfully registered application commands.");
-		} catch (error) {
-			console.error("Error registering commands:", error);
-			throw error;
-		}
+		await client.application.commands.set(
+			client.commands.map((command) => command.data.toJSON()),
+		);
+		console.log(`Registered ${client.commands.size} application commands.`);
 	};
 };

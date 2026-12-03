@@ -11,24 +11,28 @@ const process = require("node:process");
 
 require("dotenv").config({ quiet: true, debug: false });
 
+require("./utils/handleConsole.js");
+
+const { TOKEN, MONGODB_URI } = process.env;
+if (!TOKEN || !MONGODB_URI) {
+	console.error("TOKEN and MONGODB_URI must be set in the environment.");
+	process.exit(1);
+}
+
+mongoose.set("strictQuery", false);
+
 const client = new Client({
 	intents: [
 		GatewayIntentBits.AutoModerationConfiguration,
 		GatewayIntentBits.AutoModerationExecution,
-		GatewayIntentBits.DirectMessagePolls,
-		GatewayIntentBits.DirectMessageReactions,
-		GatewayIntentBits.DirectMessageTyping,
-		GatewayIntentBits.DirectMessages,
 		GatewayIntentBits.GuildExpressions,
 		GatewayIntentBits.GuildIntegrations,
 		GatewayIntentBits.GuildInvites,
 		GatewayIntentBits.GuildMembers,
 		GatewayIntentBits.GuildMessagePolls,
 		GatewayIntentBits.GuildMessageReactions,
-		GatewayIntentBits.GuildMessageTyping,
 		GatewayIntentBits.GuildMessages,
 		GatewayIntentBits.GuildModeration,
-		GatewayIntentBits.GuildPresences,
 		GatewayIntentBits.GuildScheduledEvents,
 		GatewayIntentBits.GuildVoiceStates,
 		GatewayIntentBits.GuildWebhooks,
@@ -44,54 +48,43 @@ const client = new Client({
 		Partials.ThreadMember,
 		Partials.User,
 	],
-	presence: { status: "online", game: { name: ":3" } },
+	presence: { status: "online", activities: [{ name: ":3" }] },
 });
-exports.client = client;
 
 client.commands = new Collection();
+client.components = new Collection();
 client.invites = new Collection();
 
-const utilsPath = path.join(__dirname, "utils");
-require(path.join(utilsPath, "handleConsole.js"));
-require(path.join(utilsPath, "syncGuildData.js"))(client);
-
-client.gracefulShutdown = async function () {
+client.gracefulShutdown = async function (code = 0) {
 	try {
+		await client.destroy();
 		await mongoose.connection.close();
-		console.log("Database connection closed successfully.");
+		console.log("Shut down cleanly.");
 	} catch (error) {
-		console.error("Error closing database connection:", error);
+		console.error("Error during shutdown:", error);
 	}
-
-	return process.exit(0);
+	process.exit(code);
 };
 
-if (!process.env.TOKEN) {
-	console.error("Bot token is not set in the environment variables.");
-	client.gracefulShutdown().catch(console.error);
-}
-
 const functionsPath = path.join(__dirname, "functions");
-const functions = fs
-	.readdirSync(functionsPath)
-	.filter((file) => file.endsWith(".js"));
-
 const eventsPath = path.join(__dirname, "events");
 
 (async () => {
 	try {
-		let file;
-		for (file of functions) {
-			require(`${functionsPath}/${file}`)(client);
+		for (const file of fs.readdirSync(functionsPath)) {
+			if (file.endsWith(".js")) require(path.join(functionsPath, file))(client);
 		}
-		await client.handleEvents(path.join(eventsPath, "client"));
-		await client.handleProcessEvents(path.join(eventsPath, "process"));
-		await client.handleRestEvents(path.join(eventsPath, "rest"));
-		await client.handleMongoEvents(path.join(eventsPath, "mongo"));
-		await client.loadCommands(path.join(__dirname, "commands"));
 
-		await client.login(process.env.TOKEN);
+		client.loadEvents(path.join(eventsPath, "client"), client);
+		client.loadEvents(path.join(eventsPath, "process"), process);
+		client.loadEvents(path.join(eventsPath, "rest"), client.rest);
+		client.loadEvents(path.join(eventsPath, "mongo"), mongoose.connection);
+		client.loadCommands(path.join(__dirname, "commands"));
+
+		await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
+		await client.login(TOKEN);
 	} catch (error) {
 		console.error("Error starting the bot:", error);
+		await client.gracefulShutdown(1);
 	}
 })();

@@ -5,7 +5,9 @@
 node_modules/
 __pycache__/
 *.example*
-LICENSE
+LICENSE.txt
 README.md
-eslint.config.js
+eslint.config.mjs
 .prettier*
+.env
+logs/

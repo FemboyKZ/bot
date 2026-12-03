@@ -1,6 +1,8 @@
 module.exports = {
 	name: "uncaughtException",
-	async execute(err, origin, _client) {
-		console.error("Uncaught Exception! Error: ", err, "\nOrigin: ", origin);
+	// State is unknown now; exit and let the restart policy start clean.
+	async execute(err, origin, client) {
+		console.error(`Uncaught exception (${origin}):`, err);
+		await client.gracefulShutdown(1);
 	},
 };

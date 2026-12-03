@@ -1,10 +1,9 @@
 const { Events } = require("discord.js");
 const antiLink = require("../../../schemas/moderation/antiLink.js");
-//const antiSpam = require("../../../schemas/moderation/actionCounts.js");
 
-// Matches http(s) urls, bare domains (example.com/...) and discord invites.
+// Bare domains only match common TLDs so text like "file.js" isn't a link.
 const LINK_REGEX =
-	/(https?:\/\/|www\.|discord\.gg\/|discord\.com\/invite\/|\b[a-z0-9-]+\.[a-z]{2,}\b)/i;
+	/(https?:\/\/|www\.|discord\.gg\/|discord\.com\/invite\/|\b[a-z0-9-]+\.(?:com|net|org|io|gg|co|me|tv|xyz|ru|de|uk|us|eu|info|biz|app|dev|ly|link|site|online|shop|store|club|live|fun|top|pw|cc|to|tk|ml|ga|cf|gq|ws|su|cn)\b)/i;
 
 module.exports = {
 	name: Events.MessageCreate,
@@ -21,10 +20,12 @@ module.exports = {
 			return;
 		}
 
+		if (!LINK_REGEX.test(message.content)) return;
+
 		const antiLinkData = await antiLink.findOne({
 			Guild: message.guild.id,
 		});
-		if (antiLinkData && LINK_REGEX.test(message.content)) {
+		if (antiLinkData) {
 			try {
 				const member =
 					message.member ||
@@ -45,7 +46,7 @@ module.exports = {
 				setTimeout(() => msg.delete().catch(() => {}), 3000);
 				await message.delete();
 			} catch (error) {
-				console.error(`Error in messageCreate event:\n${error}`);
+				console.error("Error in messageCreate event:", error);
 			}
 		}
 	},
