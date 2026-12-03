@@ -1,4 +1,9 @@
 const antiLink = require("../schemas/moderation/antiLink.js");
+const { cached } = require("./cache.js");
+
+const configs = cached((guildId) =>
+	antiLink.findOne({ Guild: guildId }).lean(),
+);
 
 // Bare domains only match common TLDs so text like "file.js" isn't a link.
 const LINK_REGEX =
@@ -19,7 +24,7 @@ async function enforceAntiLink(message) {
 		return;
 	}
 
-	const config = await antiLink.findOne({ Guild: message.guild.id });
+	const config = await configs.get(message.guild.id);
 	if (!config) return;
 
 	const member =
@@ -39,5 +44,6 @@ async function enforceAntiLink(message) {
 
 module.exports = {
 	enforceAntiLink,
+	invalidateAntiLink: configs.invalidate,
 	removedByAntiLink: (id) => removedIds.has(id),
 };

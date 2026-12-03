@@ -27,7 +27,10 @@ module.exports = {
 				value: `\`${oldThread[key] ?? "none"}\` → \`${newThread[key] ?? "none"}\``,
 				inline: false,
 			}));
-		if (!changes.length) return;
+		// Auto-archives (indistinguishable from manual ones) would flood the log.
+		const autoArchived =
+			changes.length === 1 && !oldThread.archived && newThread.archived;
+		if (!changes.length || autoArchived) return;
 
 		const channel = await getAuditChannel(newThread.guild, client);
 		if (!channel) return;

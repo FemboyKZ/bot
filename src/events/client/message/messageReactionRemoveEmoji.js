@@ -1,6 +1,5 @@
 const { Events } = require("discord.js");
 const { getAuditChannel } = require("../../../utils/auditChannel.js");
-const { emojiKey } = require("../../../utils/emoji.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
 module.exports = {
@@ -19,13 +18,11 @@ module.exports = {
 		const channel = await getAuditChannel(reaction.message.guild, client);
 		if (!channel) return;
 
-		const display = emojiKey(reaction.emoji);
-
 		const embed = fkzEmbed()
 			.setTitle("Reaction Emoji Cleared")
 			.setFooter({ text: `FKZ • ID: ${reaction.message.id}` })
 			.addFields(
-				{ name: "Emoji", value: `${display}`, inline: true },
+				{ name: "Emoji", value: reaction.emoji.toString(), inline: true },
 				{
 					name: "Channel",
 					value: `<#${reaction.message.channelId}>`,

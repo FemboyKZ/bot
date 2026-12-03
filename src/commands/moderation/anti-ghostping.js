@@ -6,6 +6,7 @@ const {
 const { requireAdmin } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const schema = require("../../schemas/baseSystem.js");
+const { invalidateSystem } = require("../../utils/systemConfig.js");
 const count = require("../../schemas/moderation/actionCounts.js");
 
 // Detection lives in events/client/message/messageDeleteGhostPing.js.
@@ -50,6 +51,7 @@ module.exports = {
 					return reply("The anti-ghostping system is already set up.");
 				}
 				await schema.create(filter);
+				invalidateSystem(guild.id, "ghostping");
 				return interaction.reply({
 					embeds: [
 						fkzEmbed().setDescription(
@@ -62,6 +64,7 @@ module.exports = {
 
 			case "disable": {
 				const { deletedCount } = await schema.deleteMany(filter);
+				invalidateSystem(guild.id, "ghostping");
 				if (!deletedCount) {
 					return reply("The anti-ghostping system has not yet been set up.");
 				}

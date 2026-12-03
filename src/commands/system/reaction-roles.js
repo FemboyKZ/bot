@@ -2,8 +2,10 @@ const {
 	SlashCommandBuilder,
 	PermissionFlagsBits,
 	MessageFlags,
+	resolvePartialEmoji,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
+const { requireAdmin, roleProblem } = require("../../utils/permissions.js");
+const { emojiKey } = require("../../utils/emoji.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const schema = require("../../schemas/reactionRoles.js");
 
@@ -65,23 +67,26 @@ module.exports = {
 			.catch(() => null);
 		if (!message) return reply(`Be sure to get a message from ${channel}`);
 
-		const filter = { Guild: guild.id, Message: message.id, Emoji: emoji };
-
 		if (options.getSubcommand() === "add") {
+			const role = options.getRole("role");
+			const problem = roleProblem(role);
+			if (problem) return reply(problem);
+
+			// React first: the returned reaction gives the key the events look up.
+			const reaction = await message.react(emoji).catch(() => null);
+			if (!reaction) return reply(`\`${emoji}\` is not an emoji I can use.`);
+
+			const filter = {
+				Guild: guild.id,
+				Message: message.id,
+				Emoji: emojiKey(reaction.emoji),
+			};
 			if (await schema.exists(filter)) {
 				return reply(
 					`You already have this reaction setup, using ${emoji}, on this message.`,
 				);
 			}
 
-			// React first: an emoji Discord rejects would never match a reaction.
-			const reacted = await message.react(emoji).then(
-				() => true,
-				() => false,
-			);
-			if (!reacted) return reply(`\`${emoji}\` is not an emoji I can use.`);
-
-			const role = options.getRole("role");
 			await schema.create({ ...filter, Channel: channel.id, Role: role.id });
 			return interaction.reply({
 				embeds: [
@@ -93,7 +98,11 @@ module.exports = {
 			});
 		}
 
-		const { deletedCount } = await schema.deleteMany(filter);
+		const { deletedCount } = await schema.deleteMany({
+			Guild: guild.id,
+			Message: message.id,
+			Emoji: emojiKey(resolvePartialEmoji(emoji)),
+		});
 		if (!deletedCount) return reply("That reaction role doesn't exist");
 		await interaction.reply({
 			embeds: [

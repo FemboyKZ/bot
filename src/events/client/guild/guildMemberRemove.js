@@ -3,14 +3,11 @@ const { getAuditChannel } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
-const UNKNOWN_AVATAR =
-	"https://files.femboykz.com/web/images/avatars/unknown.png?raw=1";
-
 module.exports = {
 	name: Events.GuildMemberRemove,
 	async execute(member, client) {
 		// Flag as left instead of deleting the record.
-		const logData = await logs.findOneAndUpdate(
+		await logs.updateOne(
 			{ Guild: member.guild.id, User: member.id },
 			{ Left: true, LeftAt: new Date() },
 		);
@@ -23,10 +20,7 @@ module.exports = {
 			.setDescription(`<@${member.id}> has left the Server`)
 			.setAuthor({
 				name: `Member Left`,
-				iconURL:
-					member.user.avatarURL({ size: 256 }) ||
-					logData?.Avatar ||
-					UNKNOWN_AVATAR,
+				iconURL: member.user.displayAvatarURL({ size: 256 }),
 			});
 
 		await channel.send({ embeds: [embed] });

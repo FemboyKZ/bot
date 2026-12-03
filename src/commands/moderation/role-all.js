@@ -1,5 +1,9 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
+const {
+	SlashCommandBuilder,
+	PermissionFlagsBits,
+	MessageFlags,
+} = require("discord.js");
+const { requireAdmin, roleProblem } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 
 const BATCH_SIZE = 10;
@@ -22,6 +26,13 @@ module.exports = {
 		if (!(await requireAdmin(interaction))) return;
 
 		const role = interaction.options.getRole("role");
+		const problem = roleProblem(role);
+		if (problem) {
+			return interaction.reply({
+				content: problem,
+				flags: MessageFlags.Ephemeral,
+			});
+		}
 		await interaction.deferReply();
 
 		const members = await interaction.guild.members.fetch();

@@ -40,6 +40,7 @@ const modal = new ModalBuilder()
 				.setLabel("Anything to add?")
 				.setPlaceholder("Links to images/videos for proof/concepts? Etc.")
 				.setStyle(TextInputStyle.Short)
+				.setRequired(false)
 				.setMaxLength(500),
 		),
 	);
@@ -81,7 +82,10 @@ module.exports = {
 				fields: [
 					{ name: "Reported issue / Suggestion", value: value("issueReport") },
 					{ name: "Issue/Suggestion in detail", value: value("infoReport") },
-					{ name: "More info, such as links.", value: value("moreReport") },
+					{
+						name: "More info, such as links.",
+						value: value("moreReport") || "None",
+					},
 				],
 			});
 		},

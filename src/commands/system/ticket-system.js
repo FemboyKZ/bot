@@ -13,7 +13,11 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const { requireAdmin } = require("../../utils/permissions.js");
-const { fkzEmbed, FKZ_COLOR } = require("../../utils/embeds.js");
+const {
+	fkzEmbed,
+	fetchBotMessage,
+	FKZ_COLOR,
+} = require("../../utils/embeds.js");
 const schema = require("../../schemas/baseSystem.js");
 
 const IMAGE = "https://files.femboykz.com/web/images/wide.png?raw=1";
@@ -242,11 +246,12 @@ module.exports = {
 				}
 
 				if (message) {
-					const target = await channel.messages.fetch(message);
-					if (target.author.id !== interaction.client.user.id) {
-						embedReply.setDescription(
-							"The specified message is not owned by FKZ bot.",
-						);
+					const { message: target, error } = await fetchBotMessage(
+						channel,
+						message,
+					);
+					if (error) {
+						embedReply.setDescription(error);
 						return reply();
 					}
 					await target.edit(infoMessage(guild.name));

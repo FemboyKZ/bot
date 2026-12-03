@@ -1,16 +1,13 @@
 /**
- * Canonical reaction key for an emoji: `<a?:name:id>` for custom emojis
- * (the `a` prefix kept for animated), or the raw unicode char otherwise.
- * Matches how reaction-role configs store the emoji so lookups line up.
+ * Reaction-role key for an emoji: the id for custom emojis (so renames don't
+ * break it), or the unicode char without U+FE0F (sent with or without it).
  *
- * @param {import("discord.js").Emoji | import("discord.js").ReactionEmoji} emoji
+ * @param {{ id?: string|null, name?: string|null } | null} emoji
  * @returns {string|null}
  */
 function emojiKey(emoji) {
 	if (!emoji) return null;
-	return emoji.id
-		? `<${emoji.animated ? "a" : ""}:${emoji.name}:${emoji.id}>`
-		: emoji.name;
+	return emoji.id ?? emoji.name?.replace(/\uFE0F/g, "") ?? null;
 }
 
 module.exports = { emojiKey };

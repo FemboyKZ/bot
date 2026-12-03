@@ -1,4 +1,6 @@
 const {
+	AuditLogEvent,
+	PermissionFlagsBits,
 	MessageType,
 	AttachmentBuilder,
 	StickerFormatType,
@@ -130,6 +132,42 @@ function replyField(reply) {
 	return `${who}\n[jump to replied message](${reply.jump})`;
 }
 
+const executorLookups = new Map();
+
+// Deleter's id, null for the author (only others' deletes are audited),
+// undefined if the audit log is unreadable. Shared with the ghost-ping check.
+function findDeleteExecutor(message) {
+	let lookup = executorLookups.get(message.id);
+	if (!lookup) {
+		lookup = lookupDeleteExecutor(message);
+		executorLookups.set(message.id, lookup);
+		setTimeout(() => executorLookups.delete(message.id), 60_000);
+	}
+	return lookup;
+}
+
+// Discord folds repeat deletes into the first entry, hence the wide window.
+async function lookupDeleteExecutor(message) {
+	const me = message.guild.members.me;
+	if (!me?.permissions.has(PermissionFlagsBits.ViewAuditLog)) return undefined;
+	const logs = await message.guild
+		.fetchAuditLogs({ type: AuditLogEvent.MessageDelete, limit: 10 })
+		.catch(() => null);
+	if (!logs) return undefined;
+	const entry = logs.entries.find(
+		(e) =>
+			e.targetId === message.author.id &&
+			e.extra?.channel?.id === message.channelId &&
+			Date.now() - e.createdTimestamp < 5 * 60_000,
+	);
+	return entry?.executorId ?? null;
+}
+
+// Breaks up ``` in the text so it can't close the block early.
+function codeBlock(text) {
+	return `\`\`\`${text.replace(/```/g, "`\u200b``")}\`\`\``;
+}
+
 /** Filesystem/attachment-safe name, deduped by index. */
 function safeFileName(name, i) {
 	const cleaned = (name || "file")
@@ -193,5 +231,7 @@ module.exports = {
 	attachmentsField,
 	resolveReply,
 	replyField,
+	codeBlock,
+	findDeleteExecutor,
 	prepareMediaUpload,
 };

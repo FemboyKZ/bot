@@ -3,7 +3,7 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
+const { requireAdmin, roleProblem } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const schema = require("../../schemas/autoRoles.js");
 
@@ -23,6 +23,13 @@ module.exports = {
 		if (!(await requireAdmin(interaction))) return;
 
 		const role = interaction.options.getRole("role");
+		const problem = roleProblem(role);
+		if (problem) {
+			return interaction.reply({
+				content: problem,
+				flags: MessageFlags.Ephemeral,
+			});
+		}
 		await schema.updateOne(
 			{ Guild: interaction.guild.id },
 			{ $addToSet: { Roles: role.id } },

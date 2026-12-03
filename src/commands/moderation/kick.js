@@ -58,6 +58,7 @@ module.exports = {
 						`Successfully kicked <@${user.id}> Reason: ${reason}`,
 					),
 			],
+			flags: MessageFlags.Ephemeral,
 		});
 	},
 };

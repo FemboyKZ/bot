@@ -42,6 +42,9 @@ module.exports = {
 					"There was an error while handling this interaction!",
 				);
 			}
+		} else if (interaction.isRepliable()) {
+			// Stale registration, or a command the loader skipped.
+			await safeReply(interaction, "This interaction is no longer available.");
 		}
 
 		// Audit logging below is guild-scoped; DM interactions have no guild.

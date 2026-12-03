@@ -6,7 +6,7 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const { requireAdmin } = require("../../utils/permissions.js");
-const { FKZ_COLOR } = require("../../utils/embeds.js");
+const { FKZ_COLOR, fetchBotMessage } = require("../../utils/embeds.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -125,18 +125,17 @@ module.exports = {
 			]);
 
 		if (message) {
-			const target = await channel.messages.fetch(message);
-
-			if (target.author.id !== interaction.client.user.id) {
-				return await interaction.reply({
-					content: "The specified message is not owned by FKZ bot.",
+			const { message: target, error } = await fetchBotMessage(
+				channel,
+				message,
+			);
+			if (error) {
+				return interaction.reply({
+					content: error,
 					flags: MessageFlags.Ephemeral,
 				});
 			}
-
-			await target.edit({
-				embeds: [embedBanner, embedInfo, embedRules],
-			});
+			await target.edit({ embeds: [embedBanner, embedInfo, embedRules] });
 		} else {
 			await channel.send({
 				embeds: [embedBanner, embedInfo, embedRules],

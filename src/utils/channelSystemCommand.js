@@ -7,6 +7,7 @@ const {
 const { requireAdmin } = require("./permissions.js");
 const { fkzEmbed } = require("./embeds.js");
 const schema = require("../schemas/baseSystem.js");
+const { invalidateSystem } = require("./systemConfig.js");
 
 // `/<name> setup|disable`, storing one channel per guild in baseSystem under `id`.
 function channelSystemCommand({ name, id, label }) {
@@ -20,7 +21,7 @@ function channelSystemCommand({ name, id, label }) {
 			.addSubcommand((command) =>
 				command
 					.setName("setup")
-					.setDescription(`[Admin] Set the channel for ${label}`)
+					.setDescription(`[Admin] Set or change the channel for ${label}`)
 					.addChannelOption((option) =>
 						option
 							.setName("channel")
@@ -37,25 +38,27 @@ function channelSystemCommand({ name, id, label }) {
 			if (!(await requireAdmin(interaction))) return;
 
 			const { guild, options } = interaction;
-			const data = await schema.findOne({ Guild: guild.id, ID: id });
+			const filter = { Guild: guild.id, ID: id };
 			const embed = fkzEmbed().setTitle(`${Label} setup`);
 
 			if (options.getSubcommand() === "setup") {
-				if (data) {
-					embed.setDescription(
-						`The ${label} channel is already set to <#${data.Channel}>. Disable it first to change it.`,
-					);
-				} else {
-					const channel = options.getChannel("channel");
-					await schema.create({ Guild: guild.id, Channel: channel.id, ID: id });
-					embed.setDescription(`${Label} will be sent in ${channel}.`);
-				}
-			} else if (data) {
-				await schema.deleteMany({ Guild: guild.id, ID: id });
-				embed.setDescription(`${Label} have been disabled.`);
+				const channel = options.getChannel("channel");
+				await schema.updateOne(
+					filter,
+					{ Channel: channel.id },
+					{ upsert: true },
+				);
+				embed.setDescription(`${Label} will be sent in ${channel}.`);
 			} else {
-				embed.setDescription(`${Label} are already disabled.`);
+				const { deletedCount } = await schema.deleteOne(filter);
+				embed.setDescription(
+					deletedCount
+						? `${Label} have been disabled.`
+						: `${Label} are already disabled.`,
+				);
 			}
+
+			invalidateSystem(guild.id, id);
 
 			await interaction.reply({
 				embeds: [embed],

@@ -57,6 +57,7 @@ async function submitRequest(
 				Type: type,
 				Message: msg.id,
 				Status: null,
+				Created: new Date(),
 			});
 		} catch (error) {
 			await msg.delete().catch(() => {});
@@ -81,7 +82,11 @@ function reviewButton(accepted) {
 
 		const data = await status.findOneAndUpdate(
 			{ Message: interaction.message.id, Status: null },
-			{ Status: accepted },
+			{
+				Status: accepted,
+				Reviewer: interaction.user.id,
+				Reviewed: new Date(),
+			},
 		);
 		if (!data) {
 			return interaction.reply({

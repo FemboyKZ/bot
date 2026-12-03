@@ -60,6 +60,7 @@ module.exports = {
 						`Successfully banned <@${user.id}> Reason: ${reason}`,
 					),
 			],
+			flags: MessageFlags.Ephemeral,
 		});
 	},
 };

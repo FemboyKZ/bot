@@ -8,6 +8,7 @@ const {
 	attachmentsField,
 	resolveReply,
 	replyField,
+	codeBlock,
 	prepareMediaUpload,
 } = require("../../../utils/messageLog.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
@@ -26,9 +27,11 @@ module.exports = {
 		const media = collectMedia(newMessage);
 		const reply = await resolveReply(newMessage);
 
-		const unloggable = [oldMessage.content, newMessage.content].some(
-			(content) => !content || content.length > MAX_LOGGED_LENGTH,
+		const tooLong = [oldMessage.content, newMessage.content].some(
+			(content) => content.length > MAX_LOGGED_LENGTH,
 		);
+		const show = (content) =>
+			content ? codeBlock(content) : "`No text content.`";
 
 		let sent = null;
 		const channel = await getAuditChannel(newMessage.guild, client);
@@ -64,13 +67,19 @@ module.exports = {
 					inline: false,
 				});
 
-			embed.addFields({
-				name: "Edited Message",
-				value: unloggable
-					? "`Message Too Long or null.`"
-					: `\`\`\`${oldMessage.content}\`\`\` → \`\`\`${newMessage.content}\`\`\``,
-				inline: false,
-			});
+			// Two max-length versions overflow one 1024-char field.
+			if (tooLong) {
+				embed.addFields({
+					name: "Edited Message",
+					value: "`Message Too long to Log.`",
+					inline: false,
+				});
+			} else {
+				embed.addFields(
+					{ name: "Before", value: show(oldMessage.content), inline: false },
+					{ name: "After", value: show(newMessage.content), inline: false },
+				);
+			}
 
 			const mediaValue = attachmentsField(media);
 			if (mediaValue)
@@ -108,9 +117,9 @@ module.exports = {
 					Edited: newMessage.editedAt ?? new Date(),
 				},
 				$push: {
-					Content: unloggable
+					Content: tooLong
 						? "Edited Message Too long to Log."
-						: oldMessage.content,
+						: oldMessage.content || "[no text - media only]",
 				},
 				$inc: { Edits: 1 },
 				$setOnInsert: {

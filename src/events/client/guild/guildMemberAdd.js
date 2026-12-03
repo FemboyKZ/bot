@@ -7,9 +7,6 @@ const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { memberDoc } = require("../../../utils/docs.js");
 
-const UNKNOWN_AVATAR =
-	"https://files.femboykz.com/web/images/avatars/unknown.png?raw=1";
-
 async function findUsedInvite(guild, client) {
 	try {
 		const invites = await guild.invites.fetch();
@@ -75,7 +72,7 @@ module.exports = {
 			.setFooter({ text: `FKZ • ID: ${member.id}` })
 			.setAuthor({
 				name: "Member Joined",
-				iconURL: member.user.avatarURL({ size: 256 }) || UNKNOWN_AVATAR,
+				iconURL: member.user.displayAvatarURL({ size: 256 }),
 			})
 			.addFields(
 				{

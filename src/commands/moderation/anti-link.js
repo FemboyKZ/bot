@@ -6,6 +6,7 @@ const {
 const { requireAdmin } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const antiLink = require("../../schemas/moderation/antiLink.js");
+const { invalidateAntiLink } = require("../../utils/antiLink.js");
 
 // Values are PermissionFlagsBits keys, checked with member.permissions.has().
 const BYPASS_CHOICES = [
@@ -77,6 +78,7 @@ module.exports = {
 			case "setup":
 				if (config) return reply("The anti-link system is already set up.");
 				await antiLink.create({ Guild: guildId, Perms: permissions });
+				invalidateAntiLink(guildId);
 				return reply(
 					`The anti-link system has been enabled. Members with **${permissions}** can bypass it.`,
 				);
@@ -84,6 +86,7 @@ module.exports = {
 			case "disable":
 				if (!config) return reply("The anti-link system has not been set up.");
 				await antiLink.deleteOne({ Guild: guildId });
+				invalidateAntiLink(guildId);
 				return reply("The anti-link system has been disabled.");
 
 			case "check":
@@ -95,6 +98,7 @@ module.exports = {
 			case "edit":
 				if (!config) return reply("The anti-link system has not been set up.");
 				await antiLink.updateOne({ Guild: guildId }, { Perms: permissions });
+				invalidateAntiLink(guildId);
 				return reply(
 					`The anti-link system bypass permission has been set to **${permissions}**.`,
 				);

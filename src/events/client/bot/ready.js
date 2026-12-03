@@ -1,10 +1,15 @@
 const { Events } = require("discord.js");
+const { migrateEmojiKeys } = require("../../../utils/reactionRoles.js");
 
 module.exports = {
 	name: Events.ClientReady,
 	once: true,
 	async execute(client) {
 		console.log(`Client ready as ${client.user.tag} (${client.user.id})`);
+
+		await migrateEmojiKeys().catch((error) =>
+			console.error("Reaction role key migration failed:", error),
+		);
 
 		try {
 			await client.registerCommands();

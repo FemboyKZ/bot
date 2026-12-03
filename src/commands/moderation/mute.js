@@ -61,6 +61,7 @@ module.exports = {
 			User: user.id,
 			Reason: reason,
 			Executor: interaction.user.id,
+			Created: new Date(),
 		});
 		await reply(`User <@${user.id}> has been muted.`);
 

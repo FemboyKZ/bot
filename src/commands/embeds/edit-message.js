@@ -5,7 +5,7 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const { requireAdmin } = require("../../utils/permissions.js");
-const { parseEmbeds } = require("../../utils/embeds.js");
+const { parseEmbeds, fetchBotMessage } = require("../../utils/embeds.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -59,11 +59,10 @@ module.exports = {
 		}
 		if (!Object.keys(payload).length) return reply("No changes specified!");
 
+		const { message: target, error } = await fetchBotMessage(channel, message);
+		if (error) return reply(error);
+
 		try {
-			const target = await channel.messages.fetch(message);
-			if (target.author.id !== interaction.client.user.id) {
-				return reply("The specified message is not owned by FKZ bot.");
-			}
 			await target.edit(payload);
 			return reply(
 				`Message updated successfully! [Jump to Message](${target.url})`,

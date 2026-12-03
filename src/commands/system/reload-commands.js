@@ -1,10 +1,10 @@
 const {
 	SlashCommandBuilder,
-	EmbedBuilder,
 	MessageFlags,
 	PermissionFlagsBits,
 } = require("discord.js");
 const path = require("path");
+const { fkzEmbed } = require("../../utils/embeds.js");
 
 const COMMANDS_PATH = path.join(__dirname, "..");
 
@@ -15,7 +15,7 @@ module.exports = {
 		.setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 
 	async execute(interaction, client) {
-		const embed = new EmbedBuilder().setTitle("Reload Bot Commands");
+		const embed = fkzEmbed().setTitle("Reload Bot Commands");
 
 		if (interaction.user.id !== process.env.OWNER_ID) {
 			embed

@@ -36,16 +36,16 @@ module.exports = {
 			);
 		}
 
-		const mute = await mutes.findOneAndDelete({
-			Guild: guild.id,
-			User: user.id,
-		});
-
-		// Remove the role either way, in case it was added by hand.
+		// First, so a failed removal keeps the record; also clears a hand-added role.
 		const role = guild.roles.cache.get(roleData.Role);
 		const member = await guild.members.fetch(user.id).catch(() => null);
 		if (role && member?.roles.cache.has(role.id))
 			await member.roles.remove(role);
+
+		const mute = await mutes.findOneAndDelete({
+			Guild: guild.id,
+			User: user.id,
+		});
 
 		if (!mute) return reply(`User <@${user.id}> is already unmuted.`);
 		await reply(`User <@${user.id}> has been unmuted.`);

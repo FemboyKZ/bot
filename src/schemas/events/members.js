@@ -9,7 +9,7 @@ const members = new Schema({
 	Avatar: { type: String, default: null },
 	Banner: { type: String, default: null },
 	Roles: { type: [String], default: [] },
-	Joined: { type: Date, default: Date.now },
+	Joined: { type: Date, default: null },
 	Created: { type: Date, default: null },
 	Left: { type: Boolean, default: false },
 	LeftAt: { type: Date, default: null },

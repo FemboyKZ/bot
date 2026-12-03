@@ -8,6 +8,8 @@ const {
 	attachmentsField,
 	resolveReply,
 	replyField,
+	codeBlock,
+	findDeleteExecutor,
 	prepareMediaUpload,
 } = require("../../../utils/messageLog.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
@@ -32,6 +34,7 @@ module.exports = {
 		let sent = null;
 		const channel = await getAuditChannel(message.guild, client);
 		if (channel) {
+			const executor = await findDeleteExecutor(message);
 			const embed = fkzEmbed()
 				.setFooter({ text: `FKZ • ID: ${message.id}` })
 				.setTitle("Message Deleted")
@@ -44,6 +47,14 @@ module.exports = {
 					{
 						name: "Channel",
 						value: `<#${message.channel.id}>`,
+						inline: true,
+					},
+					{
+						name: "Deleted By",
+						value:
+							executor === undefined
+								? "Unknown"
+								: `<@${executor ?? message.author.id}>`,
 						inline: true,
 					},
 				);
@@ -61,7 +72,7 @@ module.exports = {
 				value: tooLong
 					? "`Message Too long to Log.`"
 					: hasContent
-						? `\`\`\`${message.content}\`\`\``
+						? codeBlock(message.content)
 						: "`No text content.`",
 				inline: false,
 			});

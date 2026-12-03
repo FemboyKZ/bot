@@ -22,4 +22,14 @@ async function requireAdmin(interaction) {
 	return false;
 }
 
-module.exports = { requireAdmin };
+// Why the bot can't hand out `role`, or null if it can.
+function roleProblem(role) {
+	if (role.id === role.guild.id) return "@everyone can't be assigned.";
+	if (role.managed) return `${role} is managed by an integration.`;
+	if (!role.editable) {
+		return `${role} is above my highest role, or I lack Manage Roles.`;
+	}
+	return null;
+}
+
+module.exports = { requireAdmin, roleProblem };

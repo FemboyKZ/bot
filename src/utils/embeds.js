@@ -19,4 +19,14 @@ function parseEmbeds(json) {
 	return parsed.map((embed) => new EmbedBuilder(embed));
 }
 
-module.exports = { fkzEmbed, parseEmbeds, FKZ_COLOR };
+// A message the bot sent in `channel`, or why it can't be edited.
+async function fetchBotMessage(channel, id) {
+	const message = await channel.messages.fetch(id).catch(() => null);
+	if (!message) return { error: `No message with that ID in ${channel}.` };
+	if (message.author.id !== channel.client.user.id) {
+		return { error: "The specified message is not owned by FKZ bot." };
+	}
+	return { message };
+}
+
+module.exports = { fkzEmbed, parseEmbeds, fetchBotMessage, FKZ_COLOR };

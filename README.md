@@ -35,12 +35,14 @@ Database(MongoDB) / Discord Embeds, enabled per server with `/audit-logs setup`
 - Interactions (commands, buttons, selects)
 - Automod (rules, actions, enabled/disabled)
 - Bans (bans, unbans)
-- Channels (creation/deletion/update)
+- Channels (creation/deletion/update, pins, webhooks)
 - Messages (deletion/edit, reactions)
 - Emojis (creation/deletion/update)
 - Stickers (creation/deletion/update)
 - Users (update name/nickname/avatar/banner)
-- Members (join/leave)
+- Members (join/leave, nickname/roles)
+- Server (settings updates)
+- Scheduled events and stage instances
 - Invites (creation/deletion, uses)
 - Roles (creation/deletion/update)
 - Threads (creation/deletion, update)
@@ -51,6 +53,8 @@ Database(MongoDB) / Discord Embeds, enabled per server with `/audit-logs setup`
 - Anti-Ghostping (setup/disable)
 - Ban/Unban
 - Kick
+- Mute/Unmute (mute role)
+- Polls
 - Ticket system
 - Set bot status
 
@@ -59,7 +63,7 @@ Database(MongoDB) / Discord Embeds, enabled per server with `/audit-logs setup`
 - Reaction-roles (add/remove)
 - Auto-roles (add/remove/list)
 - Role-all
-- Role-missing (for auto-role/reaction-roles)
+- Role-missing (backfill reaction-roles)
 
 ### Embeds
 

@@ -4,6 +4,7 @@ const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { memberDoc } = require("../../../utils/docs.js");
 
+const show = (value) => `\`${(value ?? "none").slice(0, 480)}\``;
 const roleList = (ids) =>
 	ids
 		.map((id) => `<@&${id}>`)
@@ -14,9 +15,9 @@ module.exports = {
 	name: Events.GuildMemberUpdate,
 	async execute(oldMember, newMember, client) {
 		const filter = { Guild: newMember.guild.id, User: newMember.id };
-		const data = await logs.findOne(filter);
 		const next = memberDoc(newMember);
-		await logs.updateOne(filter, next, { upsert: true });
+		// Returns the pre-update record.
+		const data = await logs.findOneAndUpdate(filter, next, { upsert: true });
 
 		// Guild-level changes only. User-level fields (username, avatar, banner)
 		// are handled by the UserUpdate event. A partial oldMember has no
@@ -40,7 +41,7 @@ module.exports = {
 			if (prev[field] === next[field]) continue;
 			embed.addFields({
 				name,
-				value: `**Before:** ${prev[field]?.slice(0, 500) || "None"}\n**After:** ${next[field]?.slice(0, 500) || "None"}`,
+				value: `${show(prev[field])} → ${show(next[field])}`,
 				inline: false,
 			});
 		}

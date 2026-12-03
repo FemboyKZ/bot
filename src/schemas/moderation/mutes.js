@@ -5,6 +5,7 @@ const mutes = new Schema({
 	User: { type: String, required: true },
 	Reason: { type: String, default: null },
 	Executor: { type: String, default: null },
+	Created: { type: Date, default: null },
 });
 
 mutes.index({ Guild: 1, User: 1 }, { unique: true });

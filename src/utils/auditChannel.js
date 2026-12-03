@@ -1,4 +1,4 @@
-const schema = require("../schemas/baseSystem.js");
+const { getSystem } = require("./systemConfig.js");
 
 /**
  * Resolve the configured audit-log channel for a guild (set with
@@ -10,7 +10,7 @@ const schema = require("../schemas/baseSystem.js");
  */
 async function getAuditChannel(guild, client) {
 	if (!guild) return null;
-	const data = await schema.findOne({ Guild: guild.id, ID: "audit-logs" });
+	const data = await getSystem(guild.id, "audit-logs");
 	if (!data?.Channel) return null;
 	return client.channels.cache.get(data.Channel) ?? null;
 }
