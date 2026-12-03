@@ -16,15 +16,15 @@
 		"discord.js": "^14.28.1",
 		"dotenv": "^18.0.10",
 		"gamedig": "^5.3.3",
-		"mongoose": "^9.12.1",
+		"mongoose": "^9.13.2",
 		"xml2js": "^0.6.2"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
-		"eslint": "^10.14.0",
-		"eslint-config-prettier": "^10.1.8",
+		"eslint": "^10.16.0",
+		"eslint-config-prettier": "^10.1.9",
 		"eslint-plugin-prettier": "^5.5.7",
-		"globals": "^17.14.0",
-		"prettier": "^3.9.10"
+		"globals": "^17.15.0",
+		"prettier": "^3.10.2"
 	}
 }
