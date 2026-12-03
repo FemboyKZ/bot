@@ -8,7 +8,11 @@ const { emojiKey } = require("./emoji.js");
 
 // Keys used to be "<a?:name:id>" (broken by renames) or raw unicode with U+FE0F.
 async function migrateEmojiKeys() {
-	const legacy = await reactions.find({ Emoji: /^<a?:\w+:\d+>$|\uFE0F/ });
+	// From a string so U+FE0F reaches MongoDB as the character itself;
+	// its regex engine (PCRE2) rejects \u escapes.
+	const legacy = await reactions.find({
+		Emoji: new RegExp("^<a?:\\w+:\\d+>$|\uFE0F"),
+	});
 	for (const doc of legacy) {
 		doc.Emoji = emojiKey(resolvePartialEmoji(doc.Emoji));
 		await doc
