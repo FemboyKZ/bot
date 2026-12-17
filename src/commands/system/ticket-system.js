@@ -11,6 +11,7 @@ const {
 	TextInputStyle,
 	MessageFlags,
 	AttachmentBuilder,
+	OverwriteType,
 } = require("discord.js");
 const { requireAdmin } = require("../../utils/permissions.js");
 const { getAuditChannel, sendAudit } = require("../../utils/auditChannel.js");
@@ -331,15 +332,23 @@ module.exports = {
 			const topic = interaction.customId.split(":").slice(1).join(":");
 			const value = (id) => interaction.fields.getTextInputValue(id);
 
+			// Set all overwrites atomically at creation
+			const category = guild.channels.cache.get(data.Channel);
 			const channel = await guild.channels.create({
 				name: `${TICKET_PREFIX}${user.id}`,
 				type: ChannelType.GuildText,
 				parent: data.Channel,
-			});
-			// Inherit the category's staff permissions, then add the opener.
-			await channel.permissionOverwrites.edit(user.id, {
-				SendMessages: true,
-				ViewChannel: true,
+				permissionOverwrites: [
+					...(category?.permissionOverwrites.cache.values() ?? []),
+					{
+						id: user.id,
+						type: OverwriteType.Member,
+						allow: [
+							PermissionFlagsBits.ViewChannel,
+							PermissionFlagsBits.SendMessages,
+						],
+					},
+				],
 			});
 
 			await channel.send({
