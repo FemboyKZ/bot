@@ -4,8 +4,8 @@ const {
 	AutoModerationRuleTriggerType,
 } = require("discord.js");
 
-// Live discord.js object -> schemas/events document. The startup sync and the
-// gateway events both write through these so records keep one shape.
+// Live discord.js object -> schemas/events document.
+// The startup sync and the gateway events both write through these so records keep one shape.
 
 const guildDoc = (guild) => ({
 	Guild: guild.id,
@@ -15,6 +15,13 @@ const guildDoc = (guild) => ({
 	Icon: guild.iconURL() ?? null,
 	Banner: guild.bannerURL() ?? null,
 	Vanity: guild.vanityURLCode ?? null,
+});
+
+// Created is left out: only a live ban event knows when it happened.
+const banDoc = (ban) => ({
+	Guild: ban.guild.id,
+	User: ban.user.id,
+	Reason: ban.reason ?? null,
 });
 
 const channelDoc = (channel) => ({
@@ -49,15 +56,13 @@ const inviteDoc = (invite) => ({
 	Expires: invite.expiresAt ?? null,
 });
 
-// Banner is left out: member/user fetches don't include it, so only the
-// UserUpdate event (which has it) writes that field.
 const memberDoc = (member) => ({
 	Guild: member.guild.id,
 	User: member.id,
 	Name: member.user.username,
 	Nickname: member.nickname ?? null,
 	Displayname: member.displayName,
-	Avatar: member.user.displayAvatarURL({ size: 128 }),
+	Avatar: member.displayAvatarURL({ size: 128 }),
 	Roles: member.roles.cache.map((role) => role.id),
 	Joined: member.joinedAt,
 	Created: member.user.createdAt,
@@ -114,6 +119,7 @@ const automodRuleDoc = (rule) => {
 				Type: AutoModerationRuleTriggerType[rule.triggerType] ?? "Unknown",
 				Keywords: meta.keywordFilter ?? [],
 				RegexPatterns: meta.regexPatterns ?? [],
+				AllowList: meta.allowList ?? [],
 				Presets: (meta.presets ?? []).map(
 					(preset) => AutoModerationRuleKeywordPresetType[preset] ?? preset,
 				),
@@ -124,11 +130,14 @@ const automodRuleDoc = (rule) => {
 			Type: AutoModerationActionType[action.type] ?? String(action.type),
 			Metadata: action.metadata ?? {},
 		})),
+		ExemptRoles: [...rule.exemptRoles.keys()],
+		ExemptChannels: [...rule.exemptChannels.keys()],
 	};
 };
 
 module.exports = {
 	automodRuleDoc,
+	banDoc,
 	channelDoc,
 	emojiDoc,
 	guildDoc,

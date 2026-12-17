@@ -6,6 +6,7 @@ const {
 const { fkzEmbed } = require("../../utils/embeds.js");
 const schema = require("../../schemas/baseSystem.js");
 const { invalidateSystem } = require("../../utils/systemConfig.js");
+const { ephemeral } = require("../../utils/interactions.js");
 const count = require("../../schemas/moderation/actionCounts.js");
 
 // Detection lives in events/client/message/messageDeleteGhostPing.js.
@@ -39,15 +40,18 @@ module.exports = {
 	async execute(interaction) {
 		const { options, guild } = interaction;
 		const filter = { Guild: guild.id, ID: "ghostping" };
-		const reply = (content) =>
-			interaction.reply({ content, flags: MessageFlags.Ephemeral });
+		const reply = (content) => ephemeral(interaction, content);
 
 		switch (options.getSubcommand()) {
 			case "setup": {
-				if (await schema.exists(filter)) {
+				const { upsertedCount } = await schema.updateOne(
+					filter,
+					{ $setOnInsert: { Channel: null } },
+					{ upsert: true },
+				);
+				if (!upsertedCount) {
 					return reply("The anti-ghostping system is already set up.");
 				}
-				await schema.create(filter);
 				invalidateSystem(guild.id, "ghostping");
 				return interaction.reply({
 					embeds: [

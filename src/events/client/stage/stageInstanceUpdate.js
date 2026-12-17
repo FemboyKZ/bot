@@ -1,8 +1,5 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { changeField } = require("../../../utils/fields.js");
 
@@ -17,12 +14,8 @@ module.exports = {
 		);
 		if (!topic) return;
 
-		const channel = await getAuditChannel(newStageInstance.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
+		const embed = fkzEmbed({ id: newStageInstance.id })
 			.setTitle("Stage Updated")
-			.setFooter({ text: `FKZ • ID: ${newStageInstance.id}` })
 			.addFields(
 				{
 					name: "Channel",
@@ -34,6 +27,6 @@ module.exports = {
 				topic,
 			);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(newStageInstance.guild, client, embed);
 	},
 };

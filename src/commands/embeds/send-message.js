@@ -2,9 +2,9 @@ const {
 	SlashCommandBuilder,
 	PermissionFlagsBits,
 	ChannelType,
-	MessageFlags,
 } = require("discord.js");
-const { parseEmbeds } = require("../../utils/embeds.js");
+const { messagePayload } = require("../../utils/messages.js");
+const { ephemeral } = require("../../utils/interactions.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -33,20 +33,10 @@ module.exports = {
 	async execute(interaction) {
 		const channel =
 			interaction.options.getChannel("channel") || interaction.channel;
-		const content = interaction.options.getString("content");
-		const embeds = interaction.options.getString("embeds");
-		const reply = (text) =>
-			interaction.reply({ content: text, flags: MessageFlags.Ephemeral });
+		const reply = (text) => ephemeral(interaction, text);
 
-		const payload = {};
-		if (content !== null) payload.content = content;
-		if (embeds !== null) {
-			try {
-				payload.embeds = parseEmbeds(embeds);
-			} catch (error) {
-				return reply(`Embed error: ${error.message}`);
-			}
-		}
+		const { payload, error } = messagePayload(interaction.options);
+		if (error) return reply(error);
 		if (!Object.keys(payload).length) {
 			return reply("Cannot send an empty message.");
 		}

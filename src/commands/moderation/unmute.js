@@ -3,8 +3,9 @@ const {
 	PermissionFlagsBits,
 	MessageFlags,
 } = require("discord.js");
-const { outranks, modReason } = require("../../utils/permissions.js");
+const { targetProblem, modReason } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
+const { ephemeral } = require("../../utils/interactions.js");
 const mutes = require("../../schemas/moderation/mutes.js");
 const roles = require("../../schemas/moderation/muteRoles.js");
 
@@ -28,14 +29,13 @@ module.exports = {
 				embeds: [fkzEmbed().setTitle(title).setDescription(description)],
 				flags: MessageFlags.Ephemeral,
 			});
-		const fail = (description) => reply("Error", description);
+		const fail = (content) => ephemeral(interaction, content);
 		const filter = { Guild: guild.id, User: user.id };
 		const reason = modReason(interaction, "unmute");
 
 		const member = await guild.members.fetch(user.id).catch(() => null);
-		if (member && !outranks(interaction, member)) {
-			return fail(`You can't unmute <@${user.id}>, their role is above yours.`);
-		}
+		const problem = member && targetProblem(interaction, member, "unmute");
+		if (problem) return fail(problem);
 
 		// Read first: guildMemberUpdate drops the record once the role is removed.
 		const [hadRecord, roleData] = await Promise.all([

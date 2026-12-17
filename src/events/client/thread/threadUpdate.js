@@ -1,8 +1,5 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/threads.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { threadDoc } = require("../../../utils/docs.js");
@@ -30,14 +27,10 @@ module.exports = {
 			changes.length === 1 && !oldThread.archived && newThread.archived;
 		if (!changes.length || autoArchived) return;
 
-		const channel = await getAuditChannel(newThread.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
-			.setFooter({ text: `FKZ • ID: ${newThread.id}` })
+		const embed = fkzEmbed({ id: newThread.id })
 			.setTitle("Thread Edited")
 			.addFields(changes);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(newThread.guild, client, embed);
 	},
 };

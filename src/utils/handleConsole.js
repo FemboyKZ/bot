@@ -39,16 +39,29 @@ const formatArgs = (args) =>
 		)
 		.join(" ");
 
+// One append stream per day's file, so lines land in order.
+let logFile = null;
+
 function logToFile(type, args, date) {
-	const message = formatArgs(args);
-	const line = `[${dateStamp(date)} ${timeStamp(date)}.${pad(date.getMilliseconds(), 3)}] [${type.toUpperCase()}]: ${message}\n`;
-	fs.appendFile(
-		path.join(LOG_DIR, `log_${dateStamp(date)}.txt`),
-		line,
-		(err) => {
-			if (err) originalError("Logging error:", err);
-		},
+	const day = dateStamp(date);
+	if (logFile?.day !== day) {
+		logFile?.stream.end();
+		const stream = fs.createWriteStream(path.join(LOG_DIR, `log_${day}.txt`), {
+			flags: "a",
+		});
+		stream.on("error", (err) => originalError("Logging error:", err));
+		logFile = { day, stream };
+	}
+	logFile.stream.write(
+		`[${day} ${timeStamp(date)}.${pad(date.getMilliseconds(), 3)}] [${type.toUpperCase()}]: ${formatArgs(args)}\n`,
 	);
+}
+
+// Called last on shutdown.
+function closeLogFile() {
+	const stream = logFile?.stream;
+	logFile = null;
+	return new Promise((resolve) => (stream ? stream.end(resolve) : resolve()));
 }
 
 for (const type of ["log", "warn", "error", "debug"]) {
@@ -61,8 +74,8 @@ for (const type of ["log", "warn", "error", "debug"]) {
 	};
 }
 
-// Errors also go to the sink (Discord), batched so an error loop can't flood
-// it. Sink failures use the original console.error, or they'd requeue.
+// Errors also go to the sink (Discord), batched so an error loop can't flood it.
+// Sink failures use the original console.error, or they'd requeue.
 const ERROR_BATCH_MS = 10_000;
 const MAX_ERROR_TEXT = 1800;
 let errorSink = null;
@@ -83,7 +96,9 @@ async function flushErrors() {
 	let text = pendingErrors.join("\n");
 	pendingErrors = [];
 	if (text.length > MAX_ERROR_TEXT) {
-		text = `${text.slice(0, MAX_ERROR_TEXT)}\n... (${count} errors, full text in logs/)`;
+		// Never cut mid surrogate pair.
+		const head = text.slice(0, MAX_ERROR_TEXT).replace(/[\uD800-\uDBFF]$/, "");
+		text = `${head}\n... (${count} errors, full text in logs/)`;
 	}
 	try {
 		await errorSink(text);
@@ -96,4 +111,4 @@ function setErrorSink(sink) {
 	errorSink = sink;
 }
 
-module.exports = { setErrorSink, flushErrors };
+module.exports = { setErrorSink, flushErrors, closeLogFile };

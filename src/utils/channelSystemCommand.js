@@ -41,6 +41,20 @@ function channelSystemCommand({ name, id, label }) {
 
 			if (options.getSubcommand() === "setup") {
 				const channel = options.getChannel("channel");
+				if (
+					!channel
+						.permissionsFor(guild.members.me)
+						?.has([
+							PermissionFlagsBits.ViewChannel,
+							PermissionFlagsBits.SendMessages,
+							PermissionFlagsBits.EmbedLinks,
+						])
+				) {
+					return interaction.reply({
+						content: `I need View Channel, Send Messages and Embed Links in ${channel}.`,
+						flags: MessageFlags.Ephemeral,
+					});
+				}
 				await schema.updateOne(
 					filter,
 					{ Channel: channel.id },

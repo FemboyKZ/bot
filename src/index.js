@@ -5,15 +5,16 @@ const {
 	Collection,
 	Options,
 } = require("discord.js");
-const fs = require("fs");
 const path = require("path");
 const mongoose = require("mongoose");
 
 require("dotenv").config({ quiet: true, debug: false });
 
-const { flushErrors } = require("./utils/handleConsole.js");
+const { flushErrors, closeLogFile } = require("./utils/handleConsole.js");
 const { flushAudits } = require("./utils/auditChannel.js");
 const { validateEnv } = require("./utils/env.js");
+const { loadCommands } = require("./utils/handleCommands.js");
+const { loadEvents } = require("./utils/handleEvents.js");
 
 const envErrors = validateEnv();
 if (envErrors.length) {
@@ -61,33 +62,34 @@ const client = new Client({
 client.commands = new Collection();
 client.components = new Collection();
 
-client.gracefulShutdown = async function (code = 0) {
-	try {
-		await flushAudits();
-		await flushErrors();
-		await client.destroy();
-		await mongoose.connection.close();
-		console.log("Shut down cleanly.");
-	} catch (error) {
-		console.error("Error during shutdown:", error);
-	}
-	process.exit(code);
+// Several callers can race here; the first wins.
+let shutdown = null;
+client.gracefulShutdown = function (code = 0) {
+	shutdown ??= (async () => {
+		try {
+			await flushAudits();
+			await flushErrors();
+			await client.destroy();
+			await mongoose.connection.close();
+			console.log("Shut down cleanly.");
+		} catch (error) {
+			console.error("Error during shutdown:", error);
+		}
+		await closeLogFile();
+		process.exit(code);
+	})();
+	return shutdown;
 };
 
-const functionsPath = path.join(__dirname, "functions");
 const eventsPath = path.join(__dirname, "events");
 
 (async () => {
 	try {
-		for (const file of fs.readdirSync(functionsPath)) {
-			if (file.endsWith(".js")) require(path.join(functionsPath, file))(client);
-		}
-
-		client.loadEvents(path.join(eventsPath, "client"), client);
-		client.loadEvents(path.join(eventsPath, "process"), process);
-		client.loadEvents(path.join(eventsPath, "rest"), client.rest);
-		client.loadEvents(path.join(eventsPath, "mongo"), mongoose.connection);
-		client.loadCommands(path.join(__dirname, "commands"));
+		loadEvents(client, path.join(eventsPath, "client"), client);
+		loadEvents(client, path.join(eventsPath, "process"), process);
+		loadEvents(client, path.join(eventsPath, "rest"), client.rest);
+		loadEvents(client, path.join(eventsPath, "mongo"), mongoose.connection);
+		loadCommands(client, path.join(__dirname, "commands"));
 
 		await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 3000 });
 		await client.login(TOKEN);

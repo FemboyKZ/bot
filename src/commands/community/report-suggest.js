@@ -3,41 +3,44 @@ const {
 	ModalBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-	ActionRowBuilder,
+	LabelBuilder,
 } = require("discord.js");
 const { showRequestForm, submitRequest } = require("../../utils/requests.js");
 
 const modal = new ModalBuilder()
 	.setCustomId("modalReport")
 	.setTitle("Report/Suggestion form")
-	.addComponents(
-		new ActionRowBuilder().addComponents(
-			new TextInputBuilder()
-				.setCustomId("issueReport")
-				.setLabel("What do you want to report/suggest")
-				.setPlaceholder("A cheater? New server? Etc.")
-				.setStyle(TextInputStyle.Short)
-				.setMaxLength(200),
-		),
-		new ActionRowBuilder().addComponents(
-			new TextInputBuilder()
-				.setCustomId("infoReport")
-				.setLabel("Explain what/who you're suggesting/reporting.")
-				.setPlaceholder(
-					"What happened? Where? / What makes your suggestion worth adding.",
-				)
-				.setStyle(TextInputStyle.Paragraph)
-				.setMaxLength(500),
-		),
-		new ActionRowBuilder().addComponents(
-			new TextInputBuilder()
-				.setCustomId("moreReport")
-				.setLabel("Anything to add?")
-				.setPlaceholder("Links to images/videos for proof/concepts? Etc.")
-				.setStyle(TextInputStyle.Short)
-				.setRequired(false)
-				.setMaxLength(500),
-		),
+	.addLabelComponents(
+		new LabelBuilder()
+			.setLabel("What do you want to report/suggest")
+			.setTextInputComponent(
+				new TextInputBuilder()
+					.setCustomId("issueReport")
+					.setPlaceholder("A cheater? New server? Etc.")
+					.setStyle(TextInputStyle.Short)
+					.setMaxLength(200),
+			),
+		new LabelBuilder()
+			.setLabel("Explain what/who you're suggesting/reporting.")
+			.setTextInputComponent(
+				new TextInputBuilder()
+					.setCustomId("infoReport")
+					.setPlaceholder(
+						"What happened? Where? / What makes your suggestion worth adding.",
+					)
+					.setStyle(TextInputStyle.Paragraph)
+					.setMaxLength(500),
+			),
+		new LabelBuilder()
+			.setLabel("Anything to add?")
+			.setTextInputComponent(
+				new TextInputBuilder()
+					.setCustomId("moreReport")
+					.setPlaceholder("Links to images/videos for proof/concepts? Etc.")
+					.setStyle(TextInputStyle.Short)
+					.setRequired(false)
+					.setMaxLength(500),
+			),
 	);
 
 module.exports = {

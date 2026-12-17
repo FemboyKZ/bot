@@ -1,8 +1,5 @@
 const { Events, GuildVerificationLevel } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/guilds.js");
 const { guildDoc } = require("../../../utils/docs.js");
@@ -38,14 +35,10 @@ module.exports = {
 
 		if (!changes.length) return;
 
-		const channel = await getAuditChannel(newGuild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
+		const embed = fkzEmbed({ id: newGuild.id })
 			.setTitle("Server Updated")
-			.setFooter({ text: `FKZ • ID: ${newGuild.id}` })
 			.addFields(changes);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(newGuild, client, embed);
 	},
 };

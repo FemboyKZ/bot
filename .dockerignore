@@ -5,9 +5,11 @@
 node_modules/
 __pycache__/
 *.example*
+*server-config.json
 LICENSE.txt
 README.md
 eslint.config.mjs
+test/
 .prettier*
 .env
 logs/

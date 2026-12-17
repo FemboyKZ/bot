@@ -5,14 +5,16 @@ const {
 } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/messages.js");
 const {
+	isLoggable,
+	messageRecord,
 	collectMedia,
 	mediaUrls,
 	previewImageUrl,
+	authorFields,
+	contentValue,
 	attachmentsField,
 	resolveReply,
 	replyField,
-	codeBlock,
-	MAX_LOGGED_LENGTH,
 } = require("../../../utils/messageLog.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
@@ -20,72 +22,37 @@ module.exports = {
 	name: Events.MessageUpdate,
 	async execute(oldMessage, newMessage, client) {
 		// Uncached: no previous content (fetching returns the edited text).
-		if (oldMessage.partial || !newMessage.guild) return;
-		if (newMessage.webhookId || newMessage.author.id === client.user.id) return;
+		if (oldMessage.partial || !isLoggable(newMessage)) return;
 		// Also emitted for embed unfurls and pins, which don't change the text.
 		if (oldMessage.content === newMessage.content) return;
 
-		const media = collectMedia(newMessage);
-		const reply = await resolveReply(newMessage);
-
-		const tooLong = [oldMessage.content, newMessage.content].some(
-			(content) => content.length > MAX_LOGGED_LENGTH,
-		);
-		const show = (content) =>
-			content ? codeBlock(content) : "`No text content.`";
-
 		const channel = await getAuditChannel(newMessage.guild, client);
 		if (channel) {
-			const embed = fkzEmbed()
-				.setFooter({ text: `FKZ • ID: ${newMessage.id}` })
+			const media = collectMedia(newMessage);
+			const embed = fkzEmbed({ id: newMessage.id })
 				.setTitle("Message Edited")
 				.addFields(
-					{
-						name: "Author",
-						value: `<@${newMessage.author.id}> - \`${newMessage.author.username}\``,
-						inline: true,
-					},
-					{
-						name: "Channel",
-						value: `<#${newMessage.channel.id}>`,
-						inline: true,
-					},
-					{
-						name: "Message",
-						value: `[Jump to message](${newMessage.url})`,
-						inline: true,
-					},
+					[
+						...authorFields(newMessage),
+						{
+							name: "Message",
+							value: `[Jump to message](${newMessage.url})`,
+							inline: true,
+						},
+						replyField(await resolveReply(newMessage)),
+						{
+							name: "Before",
+							value: contentValue(oldMessage.content),
+							inline: false,
+						},
+						{
+							name: "After",
+							value: contentValue(newMessage.content),
+							inline: false,
+						},
+						attachmentsField(media),
+					].filter(Boolean),
 				);
-
-			const replyValue = replyField(reply);
-			if (replyValue)
-				embed.addFields({
-					name: "Reply To",
-					value: replyValue,
-					inline: false,
-				});
-
-			// Two max-length versions overflow one 1024-char field.
-			if (tooLong) {
-				embed.addFields({
-					name: "Edited Message",
-					value: "`Message Too long to Log.`",
-					inline: false,
-				});
-			} else {
-				embed.addFields(
-					{ name: "Before", value: show(oldMessage.content), inline: false },
-					{ name: "After", value: show(newMessage.content), inline: false },
-				);
-			}
-
-			const mediaValue = attachmentsField(media);
-			if (mediaValue)
-				embed.addFields({
-					name: "Attachments",
-					value: mediaValue,
-					inline: false,
-				});
 
 			// Edits can't add files, so re-hosting is left to messageDelete.
 			const preview = previewImageUrl(media);
@@ -102,20 +69,9 @@ module.exports = {
 					Images: mediaUrls(newMessage),
 					Edited: newMessage.editedAt ?? new Date(),
 				},
-				$push: {
-					Content: tooLong
-						? "Edited Message Too long to Log."
-						: oldMessage.content || "[no text - media only]",
-				},
+				$push: { Content: oldMessage.content || "[no text - media only]" },
 				$inc: { Edits: 1 },
-				$setOnInsert: {
-					User: newMessage.author.id,
-					Channel: newMessage.channel.id,
-					ReplyTo: reply?.messageId ?? null,
-					ReplyToUser: reply?.userId ?? null,
-					Created: newMessage.createdAt,
-					Deleted: null,
-				},
+				$setOnInsert: messageRecord(newMessage),
 			},
 			{ upsert: true },
 		);

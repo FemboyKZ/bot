@@ -1,5 +1,6 @@
 const { Events } = require("discord.js");
 const logs = require("../../../schemas/events/bans.js");
+const { banDoc } = require("../../../utils/docs.js");
 
 module.exports = {
 	name: Events.GuildBanAdd,
@@ -9,10 +10,7 @@ module.exports = {
 		const full = await ban.fetch(true).catch(() => ban);
 		await logs.updateOne(
 			{ Guild: ban.guild.id, User: ban.user.id },
-			{
-				$set: { Reason: full.reason ?? null },
-				$setOnInsert: { Created: new Date() },
-			},
+			{ $set: banDoc(full), $setOnInsert: { Created: new Date() } },
 			{ upsert: true },
 		);
 	},

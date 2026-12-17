@@ -25,8 +25,8 @@ module.exports = {
 				);
 			}
 
-			// Records without a channel need a scan; the result is saved since each
-			// miss is a 404 toward Discord's invalid-request limit.
+			// Records without a channel need a scan;
+			// the result is saved since each miss is a 404 toward Discord's invalid-request limit.
 			const textChannels = guild.channels.cache.filter(
 				(c) =>
 					typeof c.messages?.fetch === "function" &&
@@ -68,7 +68,6 @@ module.exports = {
 				const message = await findMessage(data);
 				if (!message) continue;
 
-				// Match the stored emoji key against the message's reactions.
 				const reaction = message.reactions.cache.find(
 					(r) => emojiKey(r.emoji) === data.Emoji,
 				);

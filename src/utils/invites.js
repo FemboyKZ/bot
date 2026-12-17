@@ -1,7 +1,6 @@
 const { PermissionFlagsBits } = require("discord.js");
 
-// guildId -> Map(code -> { uses, maxUses, inviterId }), compared on each join
-// to find the invite used.
+// guildId -> Map(code -> { uses, maxUses, inviterId }), compared on each join to find the invite used.
 const guilds = new Map();
 
 const entry = (invite) => ({
@@ -20,9 +19,24 @@ function trackInvite(invite) {
 
 function forgetInvites(guildId) {
 	guilds.delete(guildId);
+	lookups.delete(guildId);
 }
 
-async function findUsedInvite(guild) {
+// One lookup at a time per guild, so a stale fetch can't overwrite a newer baseline.
+const lookups = new Map();
+
+function findUsedInvite(guild) {
+	const lookup = (lookups.get(guild.id) ?? Promise.resolve()).then(() =>
+		diffInvites(guild),
+	);
+	lookups.set(
+		guild.id,
+		lookup.catch(() => {}),
+	);
+	return lookup;
+}
+
+async function diffInvites(guild) {
 	if (!guild.members.me?.permissions.has(PermissionFlagsBits.ManageGuild)) {
 		return null;
 	}
@@ -37,17 +51,23 @@ async function findUsedInvite(guild) {
 	// Without a baseline every used invite would look new.
 	if (!before) return null;
 
-	const grown = invites.find((i) => i.uses > (before.get(i.code)?.uses ?? 0));
-	if (grown) return { code: grown.code, inviterId: grown.inviterId ?? null };
-
+	const grown = invites
+		.filter((i) => i.uses > (before.get(i.code)?.uses ?? 0))
+		.map((i) => ({
+			code: i.code,
+			inviterId: i.inviterId ?? null,
+			uses: i.uses,
+		}));
 	// Discord deletes an invite on its last use.
-	const consumed = [...before].filter(
-		([code, { uses, maxUses }]) =>
-			!invites.has(code) && maxUses && uses + 1 >= maxUses,
-	);
-	if (consumed.length !== 1) return null;
-	const [code, { inviterId }] = consumed[0];
-	return { code, inviterId };
+	const consumed = [...before]
+		.filter(
+			([code, { uses, maxUses }]) =>
+				!invites.has(code) && maxUses && uses + 1 >= maxUses,
+		)
+		.map(([code, { inviterId }]) => ({ code, inviterId }));
+	// More than one candidate: joins landed together and can't be told apart.
+	const candidates = [...grown, ...consumed];
+	return candidates.length === 1 ? candidates[0] : null;
 }
 
 module.exports = { seedInvites, trackInvite, forgetInvites, findUsedInvite };

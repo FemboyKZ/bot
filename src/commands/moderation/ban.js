@@ -4,11 +4,12 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const {
-	outranks,
+	targetProblem,
 	modReason,
 	REASON_MAX,
 } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
+const { ephemeral } = require("../../utils/interactions.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -33,11 +34,7 @@ module.exports = {
 		const user = interaction.options.getUser("user");
 		const reason =
 			interaction.options.getString("reason") || "No reason provided";
-		const fail = (description) =>
-			interaction.reply({
-				embeds: [fkzEmbed().setTitle("Error").setDescription(description)],
-				flags: MessageFlags.Ephemeral,
-			});
+		const fail = (content) => ephemeral(interaction, content);
 
 		const existing = await interaction.guild.bans
 			.fetch({ user, force: true })
@@ -47,9 +44,9 @@ module.exports = {
 		const member = await interaction.guild.members
 			.fetch(user.id)
 			.catch(() => null);
-		if (member && !outranks(interaction, member)) {
-			return fail(`You can't ban <@${user.id}>, their role is above yours.`);
-		}
+		const problem = member && targetProblem(interaction, member, "ban");
+		if (problem) return fail(problem);
+		if (member && !member.bannable) return fail(`I can't ban <@${user.id}>.`);
 
 		try {
 			await interaction.guild.bans.create(user, {

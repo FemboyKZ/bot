@@ -1,8 +1,3 @@
-/**
- * Simple per-user in-memory cooldown.
- *
- * @param {number} ms cooldown window in milliseconds
- */
 function createCooldown(ms) {
 	const users = new Set();
 	return {

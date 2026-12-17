@@ -1,11 +1,9 @@
 const { randomUUID } = require("crypto");
 const { Events, InteractionType, MessageFlags } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { requirePermission } = require("../../../utils/permissions.js");
+const { ephemeral } = require("../../../utils/interactions.js");
 const { createCooldown } = require("../../../utils/cooldown.js");
 
 const cooldowns = new Map();
@@ -33,14 +31,12 @@ async function runCommand(command, interaction, client) {
 	return command.execute(interaction, client);
 }
 
-// Reply without risking InteractionAlreadyReplied:
-// follow up if we've already responded, otherwise reply.
 async function safeReply(interaction, content) {
 	try {
 		if (interaction.replied || interaction.deferred) {
 			await interaction.followUp({ content, flags: MessageFlags.Ephemeral });
 		} else {
-			await interaction.reply({ content, flags: MessageFlags.Ephemeral });
+			await ephemeral(interaction, content);
 		}
 	} catch (error) {
 		console.error("Failed to send interaction response:", error);
@@ -80,12 +76,6 @@ module.exports = {
 			await safeReply(interaction, "This interaction is no longer available.");
 		}
 
-		// Audit logging below is guild-scoped; DM interactions have no guild.
-		if (!interaction.guild) return;
-
-		const channel = await getAuditChannel(interaction.guild, client);
-		if (!channel) return;
-
 		const embed = fkzEmbed()
 			.setTitle("Interaction Execution Logged.")
 			.setFooter({ text: `FKZ` })
@@ -119,8 +109,7 @@ module.exports = {
 		}
 
 		if (interaction.options && interaction.options.data.length > 0) {
-			// Flatten subcommand/group options so we log leaf name=value pairs
-			// instead of "undefined" for the subcommand wrappers.
+			// Flatten subcommand/group options so we log leaf name=value pairs instead of "undefined".
 			const flatten = (opts) =>
 				opts.flatMap((o) =>
 					o.options?.length
@@ -139,6 +128,6 @@ module.exports = {
 			}
 		}
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(interaction.guild, client, embed);
 	},
 };

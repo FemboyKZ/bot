@@ -23,8 +23,8 @@ module.exports = {
 		const enabled = await getSystem(message.guild.id, "ghostping");
 		if (!enabled) return;
 		if (removedByAntiLink(message.id)) return;
-		// Only a confirmed self-delete counts: undefined means the audit log is
-		// unreadable, so a moderator delete can't be ruled out.
+		// Only a confirmed self-delete counts:
+		// undefined means a moderator delete can't be ruled out.
 		if ((await findDeleteExecutor(message)) !== null) return;
 
 		const record = await count.findOneAndUpdate(

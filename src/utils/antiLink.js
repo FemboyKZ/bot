@@ -36,7 +36,12 @@ async function enforceAntiLink(message) {
 
 	removedIds.add(message.id);
 	setTimeout(() => removedIds.delete(message.id), 60_000);
-	await message.delete();
+	// Fails if already deleted, e.g. by AutoMod.
+	const deleted = await message.delete().then(
+		() => true,
+		() => false,
+	);
+	if (!deleted) return;
 
 	const notice = await message.channel
 		.send(`${message.author}, you can't send links here!`)

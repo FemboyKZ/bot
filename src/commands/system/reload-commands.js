@@ -6,6 +6,10 @@ const {
 const path = require("path");
 const { fkzEmbed } = require("../../utils/embeds.js");
 const { requireOwner } = require("../../utils/permissions.js");
+const {
+	loadCommands,
+	registerCommands,
+} = require("../../utils/handleCommands.js");
 
 // Trailing separator so a sibling like commands-old/ isn't matched.
 const COMMANDS_PATH = path.join(__dirname, "..") + path.sep;
@@ -28,8 +32,8 @@ module.exports = {
 		}
 
 		try {
-			client.loadCommands(COMMANDS_PATH);
-			await client.registerCommands({ force: true });
+			loadCommands(client, COMMANDS_PATH);
+			await registerCommands(client, { force: true });
 			embed.setDescription("Commands reloaded successfully!").setColor("Green");
 		} catch (error) {
 			console.error("Reload error:", error);

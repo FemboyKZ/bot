@@ -24,7 +24,9 @@ module.exports = {
 		.addSubcommand((command) =>
 			command
 				.setName("setup")
-				.setDescription("[Admin] Set up the anti link system")
+				.setDescription(
+					"[Admin] Set up the anti-link system, or change its bypass permission",
+				)
 				.addStringOption((option) =>
 					option
 						.setName("permissions")
@@ -44,27 +46,11 @@ module.exports = {
 			command
 				.setName("check")
 				.setDescription("[Admin] Checks the status of the anti-link system"),
-		)
-		.addSubcommand((command) =>
-			command
-				.setName("edit")
-				.setDescription("[Admin] Edit the permissions of the anti-link system")
-				.addStringOption((option) =>
-					option
-						.setName("permissions")
-						.setRequired(true)
-						.setDescription(
-							"Choose the permissions to bypass the anti-link system",
-						)
-						.addChoices(...BYPASS_CHOICES),
-				),
 		),
 	permission: PermissionFlagsBits.Administrator,
 
 	async execute(interaction) {
 		const guildId = interaction.guild.id;
-		const permissions = interaction.options.getString("permissions");
-		const config = await antiLink.findOne({ Guild: guildId });
 		const reply = (description) =>
 			interaction.reply({
 				embeds: [fkzEmbed().setDescription(description)],
@@ -72,33 +58,44 @@ module.exports = {
 			});
 
 		switch (interaction.options.getSubcommand()) {
-			case "setup":
-				if (config) return reply("The anti-link system is already set up.");
-				await antiLink.create({ Guild: guildId, Perms: permissions });
+			case "setup": {
+				const permissions = interaction.options.getString("permissions");
+				const { upsertedCount } = await antiLink.updateOne(
+					{ Guild: guildId },
+					{ Perms: permissions },
+					{ upsert: true },
+				);
+				invalidateAntiLink(guildId);
+				const status = upsertedCount
+					? `The anti-link system has been enabled. Members with **${permissions}** can bypass it.`
+					: `The anti-link system bypass permission has been set to **${permissions}**.`;
+				// Embed Links and Attach Files are on by default, which would exempt everyone.
+				const warning = interaction.guild.roles.everyone.permissions.has(
+					permissions,
+				)
+					? `\n**Warning:** @everyone has **${permissions}**, so no one's links are removed.`
+					: "";
+				return reply(status + warning);
+			}
+
+			case "disable": {
+				const { deletedCount } = await antiLink.deleteOne({ Guild: guildId });
 				invalidateAntiLink(guildId);
 				return reply(
-					`The anti-link system has been enabled. Members with **${permissions}** can bypass it.`,
+					deletedCount
+						? "The anti-link system has been disabled."
+						: "The anti-link system has not been set up.",
 				);
+			}
 
-			case "disable":
-				if (!config) return reply("The anti-link system has not been set up.");
-				await antiLink.deleteOne({ Guild: guildId });
-				invalidateAntiLink(guildId);
-				return reply("The anti-link system has been disabled.");
-
-			case "check":
-				if (!config) return reply("The anti-link system has not been set up.");
+			case "check": {
+				const config = await antiLink.findOne({ Guild: guildId });
 				return reply(
-					`The anti-link system is set up. Members with **${config.Perms}** can bypass it.`,
+					config
+						? `The anti-link system is set up. Members with **${config.Perms}** can bypass it.`
+						: "The anti-link system has not been set up.",
 				);
-
-			case "edit":
-				if (!config) return reply("The anti-link system has not been set up.");
-				await antiLink.updateOne({ Guild: guildId }, { Perms: permissions });
-				invalidateAntiLink(guildId);
-				return reply(
-					`The anti-link system bypass permission has been set to **${permissions}**.`,
-				);
+			}
 		}
 	},
 };

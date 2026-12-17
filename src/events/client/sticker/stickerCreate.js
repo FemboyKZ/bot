@@ -1,8 +1,5 @@
 const { Events, StickerFormatType } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/stickers.js");
 const { stickerDoc } = require("../../../utils/docs.js");
@@ -16,17 +13,13 @@ module.exports = {
 			{ upsert: true },
 		);
 
-		const channel = await getAuditChannel(sticker.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
-			.setFooter({ text: `FKZ • ID: ${sticker.id}` })
+		const embed = fkzEmbed({ id: sticker.id })
 			.setTitle("Sticker Created")
 			.addFields(
 				{ name: "Name", value: sticker.name, inline: false },
 				{
 					name: "Description",
-					value: (sticker.description || "none").slice(0, 1024),
+					value: (sticker.description || "None").slice(0, 1024),
 					inline: false,
 				},
 				{
@@ -36,6 +29,6 @@ module.exports = {
 				},
 			);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(sticker.guild, client, embed);
 	},
 };

@@ -3,9 +3,9 @@ const { model, Schema } = require("mongoose");
 // deleted and edited msgs only
 const messages = new Schema({
 	Guild: { type: String, required: true },
-	User: { type: String, required: true }, // users = members
+	User: { type: String, required: true },
 	Channel: { type: String, default: null },
-	Message: { type: String, unique: true, required: true }, // ID
+	Message: { type: String, unique: true, required: true },
 	Content: { type: Array, default: [] }, // store each version of msg, only 1 if deleted
 	Images: { type: Array, default: [] }, // media URLs (attachments + stickers); signed, expire ~24h
 	Archive: { type: String, default: null }, // link to the audit log message holding re-hosted media

@@ -9,19 +9,16 @@ const {
 	ModalBuilder,
 	TextInputBuilder,
 	TextInputStyle,
+	LabelBuilder,
 	MessageFlags,
 	AttachmentBuilder,
 	OverwriteType,
 } = require("discord.js");
-const { requireAdmin } = require("../../utils/permissions.js");
+const { requirePermission } = require("../../utils/permissions.js");
 const { getAuditChannel, sendAudit } = require("../../utils/auditChannel.js");
 const { transcript } = require("../../utils/messageLog.js");
-const {
-	fkzEmbed,
-	fetchBotMessage,
-	FKZ_BANNER,
-	DEVELOPER_ID,
-} = require("../../utils/embeds.js");
+const { fkzEmbed, FKZ_BANNER, DEVELOPER_ID } = require("../../utils/embeds.js");
+const { fetchBotMessage } = require("../../utils/messages.js");
 const schema = require("../../schemas/baseSystem.js");
 const { getSystem, invalidateSystem } = require("../../utils/systemConfig.js");
 // Ticket channels are named ticket-<opener id>.
@@ -122,21 +119,22 @@ function infoMessage(guildName) {
 
 // The chosen topic rides along in the modal's customId ("ticket-modal:<value>").
 function ticketModal(topic) {
-	const input = (id, label, placeholder, style, maxLength) =>
-		new ActionRowBuilder().addComponents(
-			new TextInputBuilder()
-				.setCustomId(id)
-				.setRequired(true)
-				.setLabel(label)
-				.setPlaceholder(placeholder)
-				.setStyle(style)
-				.setMaxLength(maxLength),
-		);
+	const input = (id, label, placeholder, style, maxLength, required = true) =>
+		new LabelBuilder()
+			.setLabel(label)
+			.setTextInputComponent(
+				new TextInputBuilder()
+					.setCustomId(id)
+					.setRequired(required)
+					.setPlaceholder(placeholder)
+					.setStyle(style)
+					.setMaxLength(maxLength),
+			);
 
 	return new ModalBuilder()
 		.setTitle("Provide us with more information")
 		.setCustomId(`ticket-modal:${topic}`)
-		.addComponents(
+		.addLabelComponents(
 			input(
 				"topicTicket",
 				"What is the topic of your ticket?",
@@ -157,6 +155,7 @@ function ticketModal(topic) {
 				"Links to Clips/Screenshots. Server IP/Name.",
 				TextInputStyle.Paragraph,
 				500,
+				false,
 			),
 		);
 }
@@ -244,7 +243,11 @@ module.exports = {
 				}
 				// Post first: a failed post must not leave a stuck "already setup".
 				await channel.send(infoMessage(guild.name));
-				await schema.create({ ...filter, Channel: category.id });
+				await schema.updateOne(
+					filter,
+					{ Channel: category.id },
+					{ upsert: true },
+				);
 				invalidateSystem(guild.id, "tickets");
 				embedReply.setDescription(
 					`Your tickets system has been set up in ${channel}.`,
@@ -307,45 +310,66 @@ module.exports = {
 	components: {
 		async "ticket-open"(interaction) {
 			await interaction.showModal(ticketModal(interaction.values[0]));
+			// Resets the menu so the same topic can be picked again.
+			await interaction.message.edit({
+				components: interaction.message.components,
+			});
 		},
 
 		async "ticket-modal"(interaction) {
-			const { guild, user } = interaction;
+			const { guild, user, client } = interaction;
+			// Creating the channel can outlast the 3s response window.
+			await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
 			const data = await getSystem(guild.id, "tickets");
 			if (!data?.Channel) {
-				return interaction.reply({
-					content: "Tickets are currently disabled, please try again later.",
-					flags: MessageFlags.Ephemeral,
-				});
+				return interaction.editReply(
+					"Tickets are currently disabled, please try again later.",
+				);
 			}
 
 			const existing = guild.channels.cache.find(
 				(c) => c.name === `${TICKET_PREFIX}${user.id}`,
 			);
 			if (existing) {
-				return interaction.reply({
-					content: `You already have an open ticket - ${existing}`,
-					flags: MessageFlags.Ephemeral,
-				});
+				return interaction.editReply(
+					`You already have an open ticket - ${existing}`,
+				);
 			}
 
 			const topic = interaction.customId.split(":").slice(1).join(":");
 			const value = (id) => interaction.fields.getTextInputValue(id);
 
-			// Set all overwrites atomically at creation
+			// Set all overwrites atomically at creation.
+			// The bot needs its own in case the category hides tickets from @everyone.
 			const category = guild.channels.cache.get(data.Channel);
+			const inherited = [
+				...(category?.permissionOverwrites.cache.values() ?? []),
+			].filter(
+				(overwrite) => ![user.id, client.user.id].includes(overwrite.id),
+			);
 			const channel = await guild.channels.create({
 				name: `${TICKET_PREFIX}${user.id}`,
 				type: ChannelType.GuildText,
 				parent: data.Channel,
 				permissionOverwrites: [
-					...(category?.permissionOverwrites.cache.values() ?? []),
+					...inherited,
 					{
 						id: user.id,
 						type: OverwriteType.Member,
 						allow: [
 							PermissionFlagsBits.ViewChannel,
 							PermissionFlagsBits.SendMessages,
+						],
+					},
+					{
+						id: client.user.id,
+						type: OverwriteType.Member,
+						allow: [
+							PermissionFlagsBits.ViewChannel,
+							PermissionFlagsBits.SendMessages,
+							PermissionFlagsBits.EmbedLinks,
+							PermissionFlagsBits.ReadMessageHistory,
 						],
 					},
 				],
@@ -362,7 +386,10 @@ module.exports = {
 							{ name: "Subject", value: topic || "Unknown" },
 							{ name: "Topic", value: value("topicTicket") },
 							{ name: "Info", value: value("infoTicket") },
-							{ name: "Additional Info", value: value("additionalTicket") },
+							{
+								name: "Additional Info",
+								value: value("additionalTicket") || "None",
+							},
 						)
 						.setFooter({ text: `${guild.name} Tickets` })
 						.setImage(FKZ_BANNER),
@@ -377,16 +404,22 @@ module.exports = {
 				],
 			});
 
-			await interaction.reply({
-				content: `You have opened a ticket: ${channel}`,
-				flags: MessageFlags.Ephemeral,
-			});
+			await interaction.editReply(`You have opened a ticket: ${channel}`);
 		},
 
 		async "ticket-close"(interaction, client) {
 			const { channel, guild, user } = interaction;
 			const openerId = channel.name.slice(TICKET_PREFIX.length);
-			if (openerId !== user.id && !(await requireAdmin(interaction))) return;
+			// Staff who could delete the channel by hand may close it.
+			if (
+				openerId !== user.id &&
+				!(await requirePermission(
+					interaction,
+					PermissionFlagsBits.ManageChannels,
+				))
+			) {
+				return;
+			}
 
 			await interaction.reply({
 				content: "Closing ticket...",
@@ -396,7 +429,7 @@ module.exports = {
 			const auditChannel = await getAuditChannel(guild, client);
 			if (auditChannel) {
 				const text = transcript(await fetchAllMessages(channel));
-				await sendAudit(auditChannel, {
+				const saved = await sendAudit(auditChannel, {
 					embeds: [
 						fkzEmbed()
 							.setTitle("Ticket Closed")
@@ -412,6 +445,12 @@ module.exports = {
 						}),
 					],
 				});
+				// The channel would be the transcript's only copy.
+				if (!saved) {
+					return interaction.editReply(
+						"Couldn't post the transcript to the audit log, so the ticket stays open.",
+					);
+				}
 			}
 
 			await channel.delete();

@@ -21,6 +21,8 @@ module.exports = {
 
 	async execute(interaction) {
 		const channel = interaction.options.getChannel("channel");
+		// Five sends can outlast the 3s reply window.
+		await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
 		const embedBanner = fkzEmbed({ timestamp: false })
 			.setTitle("**FKZ Self-Roles**")
@@ -85,24 +87,16 @@ module.exports = {
 				},
 			]);
 
-		await channel.send({
-			embeds: [embedBanner, embedInfo],
-		});
-		await channel.send({
-			embeds: [embedPing],
-		});
-		await channel.send({
-			embeds: [embedRegion],
-		});
-		await channel.send({
-			embeds: [embedGame],
-		});
-		await channel.send({
-			embeds: [embedInterest],
-		});
-		await interaction.reply({
-			content: `The embeds have been posted on ${channel}.`,
-			flags: MessageFlags.Ephemeral,
-		});
+		// Separate messages, so each group gets its own reactions.
+		for (const embeds of [
+			[embedBanner, embedInfo],
+			[embedPing],
+			[embedRegion],
+			[embedGame],
+			[embedInterest],
+		]) {
+			await channel.send({ embeds });
+		}
+		await interaction.editReply(`The embeds have been posted on ${channel}.`);
 	},
 };

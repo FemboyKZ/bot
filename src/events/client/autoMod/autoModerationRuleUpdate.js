@@ -1,43 +1,54 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/automodRules.js");
 const { automodRuleDoc } = require("../../../utils/docs.js");
-const { changeField } = require("../../../utils/fields.js");
-const actions = (doc) => doc.Actions.map((a) => a.Type).join(", ");
+const { changeField, joinLimited } = require("../../../utils/fields.js");
+
+const list = (values) => values?.join(", ");
+// Mentions don't render in code spans; 500 keeps both sides in one field.
+const mentions = (prefix, ids) =>
+	joinLimited(
+		(ids ?? []).map((id) => `<${prefix}${id}>`),
+		", ",
+		500,
+	);
+
+// [name, read from a rule doc, format]; the trigger type can't change.
+const FIELDS = [
+	["Name", (d) => d.Name],
+	["Enabled?", (d) => String(d.Enabled)],
+	["Actions", (d) => list(d.Actions.map((a) => a.Type))],
+	["Keywords", (d) => list(d.Triggers[0]?.Keywords)],
+	["Regex", (d) => list(d.Triggers[0]?.RegexPatterns)],
+	["Presets", (d) => list(d.Triggers[0]?.Presets)],
+	["Allowed", (d) => list(d.Triggers[0]?.AllowList)],
+	["Mention Limit", (d) => d.Triggers[0]?.MentionLimit],
+	["Exempt Roles", (d) => mentions("@&", d.ExemptRoles), String],
+	["Exempt Channels", (d) => mentions("#", d.ExemptChannels), String],
+];
 
 module.exports = {
 	name: Events.AutoModerationRuleUpdate,
 	async execute(oldRule, newRule, client) {
+		const filter = { Guild: newRule.guild.id, Rule: newRule.id };
 		const next = automodRuleDoc(newRule);
 		// oldRule is null when uncached; fall back to the stored record.
 		const prev = oldRule
 			? automodRuleDoc(oldRule)
-			: await logs.findOne({ Rule: newRule.id }).lean();
-		await logs.updateOne({ Rule: newRule.id }, next, { upsert: true });
+			: await logs.findOne(filter).lean();
+		await logs.updateOne(filter, next, { upsert: true });
 		if (!prev) return;
 
-		const changes = [
-			["Name", (d) => d.Name],
-			["Enabled?", (d) => String(d.Enabled)],
-			["Trigger", (d) => d.Triggers[0]?.Type],
-			["Actions", actions],
-		]
-			.map(([name, get]) => changeField(name, get(prev), get(next)))
-			.filter(Boolean);
+		const changes = FIELDS.map(([name, get, format]) =>
+			changeField(name, get(prev), get(next), format),
+		).filter(Boolean);
 		if (!changes.length) return;
 
-		const channel = await getAuditChannel(newRule.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
+		const embed = fkzEmbed({ id: newRule.id })
 			.setTitle("Automod Rule Updated")
-			.setFooter({ text: `FKZ • ID: ${newRule.id}` })
 			.addFields(changes);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(newRule.guild, client, embed);
 	},
 };

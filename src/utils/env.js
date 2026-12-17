@@ -5,7 +5,10 @@ const SNOWFLAKE_LIST = /^\d{17,20}(\s*,\s*\d{17,20})*$/;
 const VARS = {
 	TOKEN: { required: true },
 	MONGODB_URI: { required: true, pattern: /^mongodb(\+srv)?:\/\// },
-	OWNER_ID: { pattern: SNOWFLAKE, missing: "/reload-commands can't be used" },
+	OWNER_ID: {
+		pattern: SNOWFLAKE,
+		missing: "/reload-commands and /status can't be used",
+	},
 	LOGS_CHAT_ID: {
 		pattern: SNOWFLAKE,
 		missing: "no bot-wide logs or error forwarding to Discord",
@@ -40,7 +43,10 @@ function validateEnv(env = process.env) {
 			else console.warn(`[env] ${problem}`);
 		}
 	}
-	if (Boolean(env.DATHOST_USERNAME) !== Boolean(env.DATHOST_PASSWORD)) {
+	if (
+		Boolean(env.DATHOST_USERNAME?.trim()) !==
+		Boolean(env.DATHOST_PASSWORD?.trim())
+	) {
 		console.warn(
 			"[env] Set both DATHOST_USERNAME and DATHOST_PASSWORD, or neither.",
 		);

@@ -3,7 +3,7 @@ const {
 	ModalBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-	ActionRowBuilder,
+	LabelBuilder,
 	MessageFlags,
 } = require("discord.js");
 const {
@@ -36,33 +36,36 @@ const STATUS_MESSAGE = {
 const modal = new ModalBuilder()
 	.setCustomId("modalWhitelist")
 	.setTitle("Whitelist Request form")
-	.addComponents(
-		new ActionRowBuilder().addComponents(
-			new TextInputBuilder()
-				.setCustomId("steamWhitelist")
-				.setLabel("What is your SteamID, or Steam Profile URL")
-				.setPlaceholder("STEAM_1:0:XXX, replace X with your ID")
-				.setStyle(TextInputStyle.Short)
-				.setMaxLength(100),
-		),
-		new ActionRowBuilder().addComponents(
-			new TextInputBuilder()
-				.setCustomId("reasonWhitelist")
-				.setLabel("Why should you get whitelisted")
-				.setPlaceholder(
-					"Do the owners know you? Were you whitelisted before? Are you a femboy? Etc.",
-				)
-				.setStyle(TextInputStyle.Paragraph)
-				.setMaxLength(500),
-		),
-		new ActionRowBuilder().addComponents(
-			new TextInputBuilder()
-				.setCustomId("requestWhitelist")
-				.setLabel("Have you requested to join the WL SteamGroup?")
-				.setPlaceholder("Yes/No")
-				.setStyle(TextInputStyle.Short)
-				.setMaxLength(20),
-		),
+	.addLabelComponents(
+		new LabelBuilder()
+			.setLabel("What is your SteamID, or Steam Profile URL")
+			.setTextInputComponent(
+				new TextInputBuilder()
+					.setCustomId("steamWhitelist")
+					.setPlaceholder("STEAM_1:0:XXX, replace X with your ID")
+					.setStyle(TextInputStyle.Short)
+					.setMaxLength(100),
+			),
+		new LabelBuilder()
+			.setLabel("Why should you get whitelisted")
+			.setTextInputComponent(
+				new TextInputBuilder()
+					.setCustomId("reasonWhitelist")
+					.setPlaceholder(
+						"Do the owners know you? Were you whitelisted before? Are you a femboy? Etc.",
+					)
+					.setStyle(TextInputStyle.Paragraph)
+					.setMaxLength(500),
+			),
+		new LabelBuilder()
+			.setLabel("Have you requested to join the WL SteamGroup?")
+			.setTextInputComponent(
+				new TextInputBuilder()
+					.setCustomId("requestWhitelist")
+					.setPlaceholder("Yes/No")
+					.setStyle(TextInputStyle.Short)
+					.setMaxLength(20),
+			),
 	);
 
 module.exports = {

@@ -1,8 +1,5 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { memberDoc } = require("../../../utils/docs.js");
@@ -28,9 +25,9 @@ module.exports = {
 		// Returns the pre-update record.
 		const data = await logs.findOneAndUpdate(filter, next, { upsert: true });
 
-		// Guild-level changes only. User-level fields (username, avatar, banner)
-		// are handled by the UserUpdate event. A partial oldMember has no
-		// nickname or roles, so the DB record stands in.
+		// Guild-level changes only.
+		// User-level fields (username, avatar, banner) are handled by the UserUpdate event.
+		// A partial oldMember has no nickname or roles, so the DB record stands in.
 		const prev = oldMember.partial
 			? {
 					Nickname: data?.Nickname ?? null,
@@ -69,7 +66,7 @@ module.exports = {
 			});
 		}
 
-		// A partial oldMember has neither value, and the DB doesn't store them.
+		// A partial oldMember has none of these, and the DB doesn't store them.
 		if (!oldMember.partial) {
 			const wasOut = oldMember.isCommunicationDisabled();
 			const isOut = newMember.isCommunicationDisabled();
@@ -81,6 +78,21 @@ module.exports = {
 				embed.addFields({
 					name: "Timeout",
 					value: isOut ? `Until <t:${Math.floor(until / 1000)}:f>` : "Removed",
+					inline: false,
+				});
+			}
+			if (oldMember.avatar !== newMember.avatar) {
+				embed.addFields({
+					name: "Server Avatar",
+					value: [
+						oldMember.avatar &&
+							`[Old](<${oldMember.avatarURL({ size: 128 })}>)`,
+						newMember.avatar
+							? `[New](<${newMember.avatarURL({ size: 128 })}>)`
+							: "Removed",
+					]
+						.filter(Boolean)
+						.join("\n"),
 					inline: false,
 				});
 			}
@@ -97,9 +109,6 @@ module.exports = {
 
 		if (!embed.data.fields?.length) return;
 
-		const channel = await getAuditChannel(newMember.guild, client);
-		if (!channel) return;
-
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(newMember.guild, client, embed);
 	},
 };

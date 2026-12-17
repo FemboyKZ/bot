@@ -1,8 +1,5 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
 module.exports = {
@@ -15,12 +12,8 @@ module.exports = {
 		}
 		if (!message.guild) return;
 
-		const channel = await getAuditChannel(message.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
+		const embed = fkzEmbed({ id: message.id })
 			.setTitle("All Reactions Removed")
-			.setFooter({ text: `FKZ • ID: ${message.id}` })
 			.addFields(
 				{ name: "Channel", value: `<#${message.channelId}>`, inline: true },
 				{
@@ -30,6 +23,6 @@ module.exports = {
 				},
 			);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(message.guild, client, embed);
 	},
 };

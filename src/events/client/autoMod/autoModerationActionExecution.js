@@ -1,17 +1,33 @@
+const { setTimeout: sleep } = require("timers/promises");
 const { Events, AutoModerationActionType } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
+
+// One trigger fires this once per action; batch them into one log.
+const BATCH_DELAY = 1_000;
+const batches = new Map();
 
 module.exports = {
 	name: Events.AutoModerationActionExecution,
 	async execute(execution, client) {
-		if (!execution?.guild) return;
-
-		const channel = await getAuditChannel(execution.guild, client);
-		if (!channel) return;
+		const action =
+			AutoModerationActionType[execution.action?.type] ?? "Unknown";
+		const key = [
+			execution.guild.id,
+			execution.ruleId,
+			execution.userId,
+			execution.channelId,
+			execution.content,
+		].join(":");
+		const batch = batches.get(key);
+		if (batch) {
+			batch.push(action);
+			return;
+		}
+		const actions = [action];
+		batches.set(key, actions);
+		await sleep(BATCH_DELAY);
+		batches.delete(key);
 
 		const embed = fkzEmbed()
 			.setTitle("AutoMod Action Executed")
@@ -22,11 +38,7 @@ module.exports = {
 					value: execution.userId ? `<@${execution.userId}>` : "Unknown",
 					inline: true,
 				},
-				{
-					name: "Action",
-					value: AutoModerationActionType[execution.action?.type] ?? "Unknown",
-					inline: true,
-				},
+				{ name: "Actions", value: actions.join(", "), inline: true },
 			);
 
 		if (execution.channelId) {
@@ -54,6 +66,6 @@ module.exports = {
 			});
 		}
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(execution.guild, client, embed);
 	},
 };

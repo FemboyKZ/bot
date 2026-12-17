@@ -1,36 +1,14 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
-const { fkzEmbed } = require("../../../utils/embeds.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
+const { stageEmbed } = require("../../../utils/auditEmbeds.js");
 
 module.exports = {
 	name: Events.StageInstanceCreate,
 	async execute(stageInstance, client) {
-		if (!stageInstance?.guild) return;
-
-		const channel = await getAuditChannel(stageInstance.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
-			.setTitle("Stage Started")
-			.setFooter({ text: `FKZ • ID: ${stageInstance.id}` })
-			.addFields(
-				{
-					name: "Topic",
-					value: (stageInstance.topic || "none").slice(0, 1024),
-					inline: false,
-				},
-				{
-					name: "Channel",
-					value: stageInstance.channelId
-						? `<#${stageInstance.channelId}>`
-						: "Unknown",
-					inline: false,
-				},
-			);
-
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(
+			stageInstance.guild,
+			client,
+			stageEmbed("Stage Started", stageInstance),
+		);
 	},
 };

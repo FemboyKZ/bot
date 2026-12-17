@@ -2,14 +2,10 @@ const {
 	SlashCommandBuilder,
 	PermissionFlagsBits,
 	ChannelType,
-	MessageFlags,
 } = require("discord.js");
-const {
-	fkzEmbed,
-	fetchBotMessage,
-	FKZ_BANNER,
-	DEVELOPER_ID,
-} = require("../../utils/embeds.js");
+const { fkzEmbed, FKZ_BANNER, DEVELOPER_ID } = require("../../utils/embeds.js");
+const { postOrEdit } = require("../../utils/messages.js");
+const { ephemeral } = require("../../utils/interactions.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -122,30 +118,16 @@ module.exports = {
 				},
 			]);
 
-		let sent;
-		if (message) {
-			const { message: target, error } = await fetchBotMessage(
-				interaction.guild,
-				channel,
-				message,
-			);
-			if (error) {
-				return interaction.reply({
-					content: error,
-					flags: MessageFlags.Ephemeral,
-				});
-			}
-			sent = await target.edit({
-				embeds: [embedBanner, embedInfo, embedRules],
-			});
-		} else {
-			sent = await channel.send({
-				embeds: [embedBanner, embedInfo, embedRules],
-			});
-		}
-		await interaction.reply({
-			content: `The embeds have been ${message ? "updated" : "posted"} in ${sent.channel}.`,
-			flags: MessageFlags.Ephemeral,
-		});
+		const { message: sent, error } = await postOrEdit(
+			interaction.guild,
+			channel,
+			message,
+			{ embeds: [embedBanner, embedInfo, embedRules] },
+		);
+		if (error) return ephemeral(interaction, error);
+		await ephemeral(
+			interaction,
+			`The embeds have been ${message ? "updated" : "posted"} in ${sent.channel}.`,
+		);
 	},
 };

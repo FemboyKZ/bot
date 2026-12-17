@@ -1,12 +1,13 @@
 const { resolvePartialEmoji } = require("discord.js");
 const reactions = require("../schemas/reactionRoles.js");
 const guilds = require("../schemas/events/guilds.js");
+const members = require("../schemas/events/members.js");
 const requests = require("../schemas/requestStatus.js");
 const systems = require("../schemas/baseSystem.js");
 const { emojiKey } = require("./emoji.js");
 
-// One-off data fixes, run at startup. Each only touches records still in the
-// old shape, so later runs are no-ops.
+// One-off data fixes, run at startup.
+// Each only touches records still in the old shape, so later runs are no-ops.
 
 // Keys used to be "<a?:name:id>" (broken by renames) or raw unicode with U+FE0F.
 async function migrateEmojiKeys() {
@@ -25,8 +26,8 @@ async function migrateEmojiKeys() {
 	}
 }
 
-// Guild records used to copy every channel/emoji/sticker/role/member id. Raw
-// driver: mongoose drops $unset of paths no longer in the schema.
+// Guild records used to copy every channel/emoji/sticker/role/member id.
+// Raw driver: mongoose drops $unset of paths no longer in the schema.
 async function dropGuildIdLists() {
 	await guilds.collection.updateMany(
 		{ Members: { $exists: true } },
@@ -42,8 +43,16 @@ async function dropGuildIdLists() {
 	);
 }
 
-// Requests used to be unique per user across guilds. The old index would keep
-// enforcing that, and old records need the guild whose channel got them.
+// Member records used to have a Banner, which user updates never carried.
+async function dropMemberBanners() {
+	await members.collection.updateMany(
+		{ Banner: { $exists: true } },
+		{ $unset: { Banner: "" } },
+	);
+}
+
+// Requests used to be unique per user across guilds.
+// The old index would keep enforcing that, and old records need the guild whose channel got them.
 async function scopeRequestsToGuilds(client) {
 	await requests.collection.dropIndex("User_1_Type_1").catch((error) => {
 		if (!["IndexNotFound", "NamespaceNotFound"].includes(error.codeName)) {
@@ -79,6 +88,7 @@ async function runMigrations(client) {
 	for (const migration of [
 		migrateEmojiKeys,
 		dropGuildIdLists,
+		dropMemberBanners,
 		scopeRequestsToGuilds,
 	]) {
 		await migration(client).catch((error) =>

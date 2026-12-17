@@ -5,7 +5,10 @@ services:
     image: bot-fkz
     volumes:
       - ./:/app
+      # Outlives rebuilds: after dependency changes, run with `--build -V`.
       - /app/node_modules
+      # Pinned SSH host keys.
+      - ssh:/home/node/.ssh
     env_file:
       - .env
     restart: unless-stopped
@@ -15,6 +18,6 @@ services:
         max-size: 10m
         max-file: 5
     network_mode: bridge
-    user: 1000:1000
-    tty: true
-    stdin_open: true
+
+volumes:
+  ssh:

@@ -6,8 +6,35 @@ const {
 } = require("discord.js");
 const { roleProblem } = require("../../utils/permissions.js");
 const { emojiKey } = require("../../utils/emoji.js");
-const { fkzEmbed, resolveMessage } = require("../../utils/embeds.js");
+const { fkzEmbed } = require("../../utils/embeds.js");
+const { joinLimited } = require("../../utils/fields.js");
+const { resolveMessage } = require("../../utils/messages.js");
+const { ephemeral } = require("../../utils/interactions.js");
 const schema = require("../../schemas/reactionRoles.js");
+
+// Keys are custom emoji ids or unicode emojis (see utils/emoji.js).
+async function listReactionRoles(interaction) {
+	const { guild, client } = interaction;
+	const records = await schema.find({ Guild: guild.id }).lean();
+	const lines = records.map((record) => {
+		const emoji = /^\d+$/.test(record.Emoji)
+			? (client.emojis.cache.get(record.Emoji)?.toString() ??
+				`emoji ${record.Emoji}`)
+			: record.Emoji;
+		const message = record.Channel
+			? `https://discord.com/channels/${guild.id}/${record.Channel}/${record.Message}`
+			: `message ${record.Message}`;
+		return `${emoji} <@&${record.Role}> - ${message}`;
+	});
+	return interaction.reply({
+		embeds: [
+			fkzEmbed()
+				.setTitle("Reaction roles")
+				.setDescription(joinLimited(lines, "\n", 4096) || "None"),
+		],
+		flags: MessageFlags.Ephemeral,
+	});
+}
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -38,6 +65,11 @@ module.exports = {
 		)
 		.addSubcommand((command) =>
 			command
+				.setName("list")
+				.setDescription("List the reaction roles in this server"),
+		)
+		.addSubcommand((command) =>
+			command
 				.setName("remove")
 				.setDescription("Remove a reaction role from a message")
 				.addStringOption((option) =>
@@ -56,9 +88,11 @@ module.exports = {
 	permission: PermissionFlagsBits.Administrator,
 	async execute(interaction) {
 		const { options, guild } = interaction;
+		if (options.getSubcommand() === "list") {
+			return listReactionRoles(interaction);
+		}
 		const emoji = options.getString("emoji");
-		const reply = (content) =>
-			interaction.reply({ content, flags: MessageFlags.Ephemeral });
+		const reply = (content) => ephemeral(interaction, content);
 
 		const message = await resolveMessage(
 			guild,

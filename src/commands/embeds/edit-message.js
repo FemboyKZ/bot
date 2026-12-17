@@ -2,9 +2,9 @@ const {
 	SlashCommandBuilder,
 	PermissionFlagsBits,
 	ChannelType,
-	MessageFlags,
 } = require("discord.js");
-const { parseEmbeds, fetchBotMessage } = require("../../utils/embeds.js");
+const { messagePayload, fetchBotMessage } = require("../../utils/messages.js");
+const { ephemeral } = require("../../utils/interactions.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -40,20 +40,12 @@ module.exports = {
 		const message = interaction.options.getString("message");
 		const channel =
 			interaction.options.getChannel("channel") || interaction.channel;
-		const content = interaction.options.getString("content");
-		const embeds = interaction.options.getString("embeds");
-		const reply = (text) =>
-			interaction.reply({ content: text, flags: MessageFlags.Ephemeral });
+		const reply = (text) => ephemeral(interaction, text);
 
-		const payload = {};
-		if (content !== null) payload.content = content;
-		if (embeds !== null) {
-			try {
-				payload.embeds = parseEmbeds(embeds);
-			} catch (error) {
-				return reply(`Embed error: ${error.message}`);
-			}
-		}
+		const { payload, error: payloadError } = messagePayload(
+			interaction.options,
+		);
+		if (payloadError) return reply(payloadError);
 		if (!Object.keys(payload).length) return reply("No changes specified!");
 
 		const { message: target, error } = await fetchBotMessage(

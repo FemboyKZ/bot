@@ -1,3 +1,4 @@
+const { setTimeout: sleep } = require("timers/promises");
 const {
 	AuditLogEvent,
 	PermissionFlagsBits,
@@ -5,28 +6,62 @@ const {
 	AttachmentBuilder,
 	StickerFormatType,
 } = require("discord.js");
-const { FIELD_MAX } = require("./fields.js");
+const { FIELD_MAX, codeBlock } = require("./fields.js");
 
-const MAX_LOGGED_LENGTH = 512;
 // Discord per-message attachment cap.
 const MAX_REHOST_FILES = 10;
-// Fallback upload limit when guild value is unavailable (10 MiB, tier 0).
-const DEFAULT_UPLOAD_LIMIT = 10 * 1024 * 1024;
+// Unboosted guild upload limit; also caps memory spent buffering files.
+const UPLOAD_LIMIT = 10 * 1024 * 1024;
+// Discord writes the audit-log entry a moment after the delete event.
+const AUDIT_LOG_DELAY = 2_000;
+// An unseen entry older than this before the delete predates tracking.
+const AUDIT_LOG_SLACK = 10_000;
+// Older tracked counts may have grown from deletes nobody looked up.
+const AUDIT_STATE_TTL = 60_000;
 
-const STICKER_CONTENT_TYPE = {
-	[StickerFormatType.PNG]: "image/png",
-	[StickerFormatType.APNG]: "image/png",
-	[StickerFormatType.GIF]: "image/gif",
-	[StickerFormatType.Lottie]: "application/json",
-};
+function isLoggable(message) {
+	return (
+		!message.partial &&
+		Boolean(message.guild) &&
+		!message.webhookId &&
+		message.author.id !== message.client.user.id
+	);
+}
 
-/**
- * Collect every media item on a message: attachments + stickers.
- * Full CDN url is preserved (incl. the signed ?ex=&is=&hm= params that
- * Discord now requires) so the stored/linked url stays valid.
- *
- * @returns {{ name: string, url: string, contentType: string|null, size: number|null, isImage: boolean, spoiler: boolean }[]}
- */
+function hasLoggableContent(message) {
+	return (
+		message.content.length > 0 ||
+		message.attachments.size > 0 ||
+		message.stickers.size > 0
+	);
+}
+
+function messageRecord(message) {
+	const isReply = message.type === MessageType.Reply;
+	return {
+		User: message.author.id,
+		Channel: message.channelId,
+		ReplyTo: isReply ? (message.reference?.messageId ?? null) : null,
+		ReplyToUser: isReply ? (message.mentions.repliedUser?.id ?? null) : null,
+		Created: message.createdAt,
+	};
+}
+
+function deletionUpdate(message, archive = null) {
+	return {
+		$set: { Images: mediaUrls(message), Archive: archive, Deleted: new Date() },
+		$push: { Content: message.content || "[no text - media only]" },
+		$setOnInsert: messageRecord(message),
+	};
+}
+
+const IMAGE_STICKER_FORMATS = new Set([
+	StickerFormatType.PNG,
+	StickerFormatType.APNG,
+	StickerFormatType.GIF,
+]);
+
+// Urls keep the signed ?ex=&is=&hm= params; Discord rejects them without.
 function collectMedia(message) {
 	const media = [];
 
@@ -34,7 +69,6 @@ function collectMedia(message) {
 		media.push({
 			name: a.name || "attachment",
 			url: a.url,
-			contentType: a.contentType || null,
 			size: a.size ?? null,
 			// width alone is not enough: videos have dimensions too.
 			isImage: a.contentType
@@ -45,13 +79,11 @@ function collectMedia(message) {
 	}
 
 	for (const s of message.stickers.values()) {
-		const contentType = STICKER_CONTENT_TYPE[s.format] ?? null;
 		media.push({
 			name: `${s.name} (sticker)`,
 			url: s.url,
-			contentType,
 			size: null,
-			isImage: contentType?.startsWith("image/") ?? false,
+			isImage: IMAGE_STICKER_FORMATS.has(s.format),
 			spoiler: false,
 		});
 	}
@@ -59,22 +91,31 @@ function collectMedia(message) {
 	return media;
 }
 
-/** Plain url list for DB storage (schema `Images`). */
 function mediaUrls(message) {
 	return collectMedia(message).map((m) => m.url);
 }
 
-/** First displayable image url, for embed `.setImage()` preview. */
 function previewImageUrl(media) {
 	return media.find((m) => m.isImage && !m.spoiler)?.url || null;
 }
 
-/**
- * Build the "Attachments" embed field value. Markdown links keep the visible
- * text short while the (long, signed) url stays clickable. Capped to 1024.
- *
- * @returns {string|null} null when no media
- */
+// Author and channel fields shared by the delete and edit logs.
+function authorFields(message) {
+	return [
+		{
+			name: "Author",
+			value: `<@${message.author.id}> - \`${message.author.username}\``,
+			inline: true,
+		},
+		{ name: "Channel", value: `<#${message.channel.id}>`, inline: true },
+	];
+}
+
+function contentValue(content) {
+	return content ? codeBlock(content, FIELD_MAX) : "`No text content.`";
+}
+
+// Markdown links keep the visible text short; the long signed url stays clickable.
 function attachmentsField(media) {
 	if (!media.length) return null;
 
@@ -97,15 +138,10 @@ function attachmentsField(media) {
 	const remaining = media.length - shown;
 	if (remaining > 0) lines.push(`+${remaining} more`);
 
-	return lines.join("\n");
+	return { name: "Attachments", value: lines.join("\n"), inline: false };
 }
 
-/**
- * Resolve reply info. Only true replies (MessageType.Reply) - pins/crossposts
- * also set `reference` but are not replies.
- *
- * @returns {Promise<{ messageId: string, userId: string|null, username: string|null, jump: string }|null>}
- */
+// Pins and crossposts also set `reference` but aren't replies.
 async function resolveReply(message) {
 	if (message.type !== MessageType.Reply || !message.reference?.messageId)
 		return null;
@@ -123,44 +159,110 @@ async function resolveReply(message) {
 	};
 }
 
-/** "Reply To" embed field value, or null. */
 function replyField(reply) {
 	if (!reply) return null;
 	const who = reply.userId
 		? `<@${reply.userId}> - \`${reply.username}\``
 		: "`unknown / deleted user`";
-	return `${who}\n[jump to replied message](${reply.jump})`;
+	return {
+		name: "Reply To",
+		value: `${who}\n[jump to replied message](${reply.jump})`,
+		inline: false,
+	};
 }
 
 const executorLookups = new Map();
 
 // Deleter's id, null for the author (only others' deletes are audited),
-// undefined if the audit log is unreadable. Shared with the ghost-ping check.
+// undefined if it can't be told. Shared with the ghost-ping check.
 function findDeleteExecutor(message) {
 	let lookup = executorLookups.get(message.id);
 	if (!lookup) {
-		lookup = lookupDeleteExecutor(message);
+		lookup = lookupDeleteExecutor(message, Date.now());
 		executorLookups.set(message.id, lookup);
 		setTimeout(() => executorLookups.delete(message.id), 60_000);
 	}
 	return lookup;
 }
 
-// Discord folds repeat deletes into the first entry, hence the wide window.
-async function lookupDeleteExecutor(message) {
-	const me = message.guild.members.me;
-	if (!me?.permissions.has(PermissionFlagsBits.ViewAuditLog)) return undefined;
-	const logs = await message.guild
-		.fetchAuditLogs({ type: AuditLogEvent.MessageDelete, limit: 10 })
-		.catch(() => null);
-	if (!logs) return undefined;
-	const entry = logs.entries.find(
-		(e) =>
-			e.targetId === message.author.id &&
-			e.extra?.channel?.id === message.channelId &&
-			Date.now() - e.createdTimestamp < 5 * 60_000,
+// guildId -> { queue, fetchedAt, entries: Map(entryId -> tracked entry) }
+const auditStates = new Map();
+
+async function lookupDeleteExecutor(message, deletedAt) {
+	const { guild } = message;
+	if (!guild.members.me?.permissions.has(PermissionFlagsBits.ViewAuditLog)) {
+		return undefined;
+	}
+	await sleep(AUDIT_LOG_DELAY);
+
+	let state = auditStates.get(guild.id);
+	if (!state) {
+		state = { queue: Promise.resolve(), fetchedAt: 0, entries: null };
+		auditStates.set(guild.id, state);
+	}
+	// One at a time per guild, so each delete claims its own share of a count.
+	const result = state.queue.then(() =>
+		claimDeleteEntry(state, message, deletedAt),
 	);
-	return entry?.executorId ?? null;
+	state.queue = result.catch(() => {});
+	return result;
+}
+
+// Discord folds repeat deletes (same executor, author and channel) into one entry.
+async function claimDeleteEntry(state, message, deletedAt) {
+	// A fetch from after this delete's entry was due can be reused.
+	if (state.fetchedAt < deletedAt + AUDIT_LOG_DELAY) {
+		const logs = await message.guild
+			.fetchAuditLogs({ type: AuditLogEvent.MessageDelete, limit: 50 })
+			.catch(() => null);
+		if (!logs) return undefined;
+		const known =
+			Date.now() - state.fetchedAt < AUDIT_STATE_TTL ? state.entries : null;
+		state.entries = trackEntries(known, logs.entries, deletedAt);
+		state.fetchedAt = Date.now();
+	}
+
+	let unknown = false;
+	for (const entry of state.entries.values()) {
+		if (
+			entry.targetId !== message.author.id ||
+			entry.channelId !== message.channelId
+		) {
+			continue;
+		}
+		if (entry.unclaimed > 0) {
+			entry.unclaimed -= 1;
+			return entry.executorId;
+		}
+		if (entry.unclaimed === null) unknown = true;
+	}
+	return unknown ? undefined : null;
+}
+
+// `unclaimed` is null for an entry whose count predates tracking.
+function trackEntries(known, fetched, deletedAt) {
+	const entries = new Map();
+	for (const entry of fetched.values()) {
+		const count = entry.extra?.count ?? 1;
+		const previous = known?.get(entry.id);
+		let unclaimed = null;
+		if (previous) {
+			unclaimed =
+				previous.unclaimed === null
+					? null
+					: previous.unclaimed + count - previous.count;
+		} else if (known || entry.createdTimestamp >= deletedAt - AUDIT_LOG_SLACK) {
+			unclaimed = count;
+		}
+		entries.set(entry.id, {
+			count,
+			unclaimed,
+			executorId: entry.executorId,
+			targetId: entry.targetId,
+			channelId: entry.extra?.channel?.id,
+		});
+	}
+	return entries;
 }
 
 // Plain-text log of messages, oldest first (bulk deletes, ticket transcripts).
@@ -185,12 +287,6 @@ function transcript(messages) {
 		.join("\n");
 }
 
-// Breaks up ``` in the text so it can't close the block early.
-function codeBlock(text) {
-	return `\`\`\`${text.replace(/```/g, "`\u200b``")}\`\`\``;
-}
-
-/** Filesystem/attachment-safe name, deduped by index. */
 function safeFileName(name, i) {
 	const cleaned = (name || "file")
 		.replace(/[^\w.-]+/g, "_")
@@ -199,63 +295,66 @@ function safeFileName(name, i) {
 	return `${i}_${cleaned || "file"}`;
 }
 
-/**
- * Download each media item and wrap it as a re-uploadable attachment, so the
- * audit message keeps a copy after the deleted original is purged. Its url is
- * signed and expires (~24h) too: link the audit message, not the file url.
- * Failures (dead url, oversize, >10 files) are skipped, not fatal — the log
- * still posts with whatever re-hosted successfully.
- *
- * The original `media` items are tagged in place: `rehosted` (bool) and
- * `fileName` (the attachment name) so callers can mark them in the field list
- * and point the embed preview at `attachment://<fileName>`.
- *
- * @returns {Promise<{ files: AttachmentBuilder[], previewName: string|null }>}
- */
-async function prepareMediaUpload(media, guild) {
+async function download(url) {
+	try {
+		const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+		if (!res.ok) return null;
+		if (Number(res.headers.get("content-length")) > UPLOAD_LIMIT) return null;
+		return Buffer.from(await res.arrayBuffer());
+	} catch {
+		return null; // network error / aborted
+	}
+}
+
+// Re-hosts media so the audit message keeps a copy after the original is purged.
+// That copy's url expires (~24h) too: link the audit message instead.
+// Tags re-hosted `media` items in place with `rehosted`.
+async function prepareMediaUpload(media) {
+	// Attachment sizes are known up front, so most of the budget is settled before fetching.
+	const picked = [];
+	let reserved = 0;
+	for (const [i, m] of media.entries()) {
+		if (picked.length >= MAX_REHOST_FILES) break;
+		if (m.size != null && reserved + m.size > UPLOAD_LIMIT) continue;
+		reserved += m.size ?? 0;
+		picked.push([i, m]);
+	}
+	const buffers = await Promise.all(picked.map(([, m]) => download(m.url)));
+
 	const files = [];
 	let previewName = null;
-	// The upload limit doubles as the memory budget for all buffered files.
-	let budget = guild?.maximumUploadLimit ?? DEFAULT_UPLOAD_LIMIT;
+	let used = 0;
+	for (const [j, [i, m]] of picked.entries()) {
+		const buf = buffers[j];
+		// Sticker sizes are only known now.
+		if (!buf || used + buf.length > UPLOAD_LIMIT) continue;
+		used += buf.length;
 
-	for (let i = 0; i < media.length; i++) {
-		const m = media[i];
-		if (files.length >= MAX_REHOST_FILES) break;
-		if (m.size != null && m.size > budget) continue; // known-oversize, skip early
+		const name = safeFileName(m.name, i);
+		const file = new AttachmentBuilder(buf, { name });
+		if (m.spoiler) file.setSpoiler(true);
+		files.push(file);
 
-		try {
-			const res = await fetch(m.url, { signal: AbortSignal.timeout(15_000) });
-			if (!res.ok) continue;
-			if (Number(res.headers.get("content-length")) > budget) continue;
-			const buf = Buffer.from(await res.arrayBuffer());
-			if (buf.length > budget) continue; // oversize after download
-			budget -= buf.length;
-
-			const name = safeFileName(m.name, i);
-			const file = new AttachmentBuilder(buf, { name });
-			if (m.spoiler) file.setSpoiler(true);
-			files.push(file);
-
-			m.rehosted = true;
-			m.fileName = name;
-			if (!previewName && m.isImage && !m.spoiler) previewName = name;
-		} catch {
-			// network error / aborted — leave this item url-only
-		}
+		m.rehosted = true;
+		if (!previewName && m.isImage && !m.spoiler) previewName = name;
 	}
 
 	return { files, previewName };
 }
 
 module.exports = {
-	MAX_LOGGED_LENGTH,
+	isLoggable,
+	hasLoggableContent,
+	messageRecord,
+	deletionUpdate,
 	collectMedia,
 	mediaUrls,
 	previewImageUrl,
+	authorFields,
+	contentValue,
 	attachmentsField,
 	resolveReply,
 	replyField,
-	codeBlock,
 	findDeleteExecutor,
 	prepareMediaUpload,
 	transcript,

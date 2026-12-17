@@ -4,20 +4,19 @@ const {
 	ButtonStyle,
 	MessageFlags,
 } = require("discord.js");
+const { ephemeral } = require("./interactions.js");
 const status = require("../schemas/requestStatus.js");
 const { fkzEmbed, FKZ_BANNER } = require("./embeds.js");
 const { requireAdmin } = require("./permissions.js");
 const { getSystem } = require("./systemConfig.js");
 const { isSteamCustomUrl, resolveSteamID64 } = require("./validators.js");
 
-const ephemeral = (interaction, content) =>
-	interaction.reply({ content, flags: MessageFlags.Ephemeral });
-
-// Shows the form unless it's off, or, with `statusMessages` (keyed by the
-// stored Status), the user already has a request of `type` in this guild.
+// Shows the form unless it's off, or, with `statusMessages` (keyed by the stored Status),
+// the user already has a request of `type` in this guild.
+// With `renewAccepted`, an accepted request doesn't block a new one.
 async function showRequestForm(
 	interaction,
-	{ type, modal, disabled, statusMessages },
+	{ type, modal, disabled, statusMessages, renewAccepted },
 ) {
 	const [system, existing] = await Promise.all([
 		getSystem(interaction.guild.id, type),
@@ -28,7 +27,9 @@ async function showRequestForm(
 				Type: type,
 			}),
 	]);
-	if (existing) return ephemeral(interaction, statusMessages[existing.Status]);
+	if (existing && !(renewAccepted && existing.Status === true)) {
+		return ephemeral(interaction, statusMessages[existing.Status]);
+	}
 	if (!system) return ephemeral(interaction, disabled);
 	return interaction.showModal(modal);
 }
@@ -47,10 +48,11 @@ async function readSteamId(interaction, fieldId) {
 	return null;
 }
 
-// With `review`, adds accept/deny buttons and a pending requestStatus record.
+// With `review`, adds accept/deny buttons and a pending requestStatus record,
+// replacing an accepted one with `renewAccepted`.
 async function submitRequest(
 	interaction,
-	{ type, title, fields, review, color },
+	{ type, title, fields, review, color, renewAccepted },
 ) {
 	const data = await getSystem(interaction.guild.id, type);
 	const channel = data && interaction.guild.channels.cache.get(data.Channel);
@@ -87,11 +89,15 @@ async function submitRequest(
 
 	const msg = await channel.send({ embeds: [embed], components });
 	if (review) {
+		const filter = {
+			Guild: interaction.guild.id,
+			User: interaction.user.id,
+			Type: type,
+		};
 		try {
+			if (renewAccepted) await status.deleteOne({ ...filter, Status: true });
 			await status.create({
-				Guild: interaction.guild.id,
-				User: interaction.user.id,
-				Type: type,
+				...filter,
 				Message: msg.id,
 				Status: null,
 				Created: new Date(),

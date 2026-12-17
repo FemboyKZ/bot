@@ -1,8 +1,5 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/roles.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { roleDoc } = require("../../../utils/docs.js");
@@ -51,15 +48,11 @@ module.exports = {
 		// Position-only updates (reordering) aren't logged.
 		if (!changes.length) return;
 
-		const channel = await getAuditChannel(newRole.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
+		const embed = fkzEmbed({ id: newRole.id })
 			.setTitle("Role Updated")
 			.setDescription(`Role: ${newRole}`)
-			.addFields(changes)
-			.setFooter({ text: `FKZ • Role ID: ${newRole.id}` });
+			.addFields(changes);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(newRole.guild, client, embed);
 	},
 };

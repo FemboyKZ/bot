@@ -9,8 +9,8 @@ const HEALTH_FILE = path.join(os.tmpdir(), "bot-fkz-healthy");
 const CHECK_INTERVAL = 30_000;
 const MAX_UNHEALTHY = 5 * 60_000;
 
-// Touches HEALTH_FILE while Discord and MongoDB are connected. Docker won't
-// restart an unhealthy container, so the bot exits after MAX_UNHEALTHY instead.
+// Touches HEALTH_FILE while Discord and MongoDB are connected.
+// Docker won't restart an unhealthy container, so the bot exits after MAX_UNHEALTHY instead.
 function startHeartbeat(client) {
 	let lastHealthy = Date.now();
 	const timer = setInterval(() => {

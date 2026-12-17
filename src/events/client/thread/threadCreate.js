@@ -1,8 +1,5 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/threads.js");
 const { threadDoc } = require("../../../utils/docs.js");
@@ -19,32 +16,28 @@ module.exports = {
 		// Also emitted when the bot is added to an existing thread.
 		if (!newlyCreated) return;
 
-		const channel = await getAuditChannel(thread.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
-			.setFooter({ text: `FKZ • ID: ${thread.id}` })
+		const embed = fkzEmbed({ id: thread.id })
 			.setTitle("Thread Created")
 			.addFields(
 				{ name: "Name", value: thread.name, inline: false },
 				{
 					name: "Creator",
-					value: thread.ownerId ? `<@${thread.ownerId}>` : "unknown",
+					value: thread.ownerId ? `<@${thread.ownerId}>` : "Unknown",
 					inline: false,
 				},
 				{
 					name: "Channel",
-					value: thread.parentId ? `<#${thread.parentId}>` : "none",
+					value: thread.parentId ? `<#${thread.parentId}>` : "None",
 					inline: false,
 				},
 				{
 					name: "Auto Archive Time",
-					value: `${thread.autoArchiveDuration ?? "unknown"}`,
+					value: `${thread.autoArchiveDuration ?? "Unknown"}`,
 					inline: false,
 				},
 				{ name: "Link", value: thread.url, inline: false },
 			);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(thread.guild, client, embed);
 	},
 };

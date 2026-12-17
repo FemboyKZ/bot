@@ -12,5 +12,6 @@ const requestStatus = new Schema({
 });
 
 requestStatus.index({ Guild: 1, User: 1, Type: 1 }, { unique: true });
+requestStatus.index({ Message: 1 }); // review buttons look requests up by message
 
 module.exports = model("requestStatus", requestStatus);

@@ -1,8 +1,5 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/stickers.js");
 
@@ -11,11 +8,7 @@ module.exports = {
 	async execute(sticker, client) {
 		await logs.deleteOne({ Guild: sticker.guildId, Sticker: sticker.id });
 
-		const channel = await getAuditChannel(sticker.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
-			.setFooter({ text: `FKZ • ID: ${sticker.id}` })
+		const embed = fkzEmbed({ id: sticker.id })
 			.setTitle("Sticker Deleted")
 			.addFields(
 				{ name: "Name", value: sticker.name, inline: false },
@@ -26,6 +19,6 @@ module.exports = {
 				},
 			);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(sticker.guild, client, embed);
 	},
 };

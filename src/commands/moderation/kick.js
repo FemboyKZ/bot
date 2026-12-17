@@ -4,11 +4,12 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const {
-	outranks,
+	targetProblem,
 	modReason,
 	REASON_MAX,
 } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
+const { ephemeral } = require("../../utils/interactions.js");
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -33,19 +34,15 @@ module.exports = {
 		const user = interaction.options.getUser("user");
 		const reason =
 			interaction.options.getString("reason") || "No reason provided";
-		const fail = (description) =>
-			interaction.reply({
-				embeds: [fkzEmbed().setTitle("Error").setDescription(description)],
-				flags: MessageFlags.Ephemeral,
-			});
+		const fail = (content) => ephemeral(interaction, content);
 
 		const member = await interaction.guild.members
 			.fetch(user.id)
 			.catch(() => null);
 		if (!member) return fail(`User <@${user.id}> is not in the server`);
-		if (!outranks(interaction, member)) {
-			return fail(`You can't kick <@${user.id}>, their role is above yours.`);
-		}
+		const problem = targetProblem(interaction, member, "kick");
+		if (problem) return fail(problem);
+		if (!member.kickable) return fail(`I can't kick <@${user.id}>.`);
 
 		try {
 			await member.kick(modReason(interaction, reason));

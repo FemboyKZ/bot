@@ -8,6 +8,8 @@ const { GameDig } = require("gamedig");
 const { fkzEmbed } = require("./embeds.js");
 
 const QUERY_TIMEOUT = 5000;
+// LinuxGSM restarts can take a while; a hung SSH session must not hold the command forever.
+const REMOTE_TIMEOUT = 120_000;
 
 // Server states each action is allowed from, unless forced.
 const ALLOWED_FROM = {
@@ -37,10 +39,15 @@ function spawnAsync(command, args, env) {
 		const proc = spawn(command, args, {
 			stdio: ["ignore", "ignore", "pipe"],
 			env: { ...process.env, ...env },
+			timeout: REMOTE_TIMEOUT,
 		});
 		let stderr = "";
 		proc.stderr.on("data", (data) => (stderr += data));
 		proc.on("error", reject);
+		// A killed sshpass can leave ssh holding stderr open, so "close" may never come.
+		proc.on("exit", (_code, signal) => {
+			if (signal) reject(new Error(`${command} was killed (${signal})`));
+		});
 		proc.on("close", (code) => {
 			if (code === 0) resolve();
 			else reject(new Error(`${command} exited ${code}: ${stderr.trim()}`));
@@ -48,8 +55,7 @@ function spawnAsync(command, args, env) {
 	});
 }
 
-// sshpass -e keeps the password out of argv; accept-new pins the host key on
-// first contact.
+// sshpass -e keeps the password out of argv; accept-new pins the host key on first contact.
 function remoteCommand({ ip, ssh_user, ssh_pass }, command) {
 	return spawnAsync(
 		"sshpass",
@@ -60,6 +66,8 @@ function remoteCommand({ ip, ssh_user, ssh_pass }, command) {
 			"StrictHostKeyChecking=accept-new",
 			"-o",
 			"LogLevel=ERROR",
+			"-o",
+			"ConnectTimeout=10",
 			`${ssh_user}@${ip}`,
 			command,
 		],

@@ -2,28 +2,35 @@ const { Events, PermissionFlagsBits } = require("discord.js");
 const autoroles = require("../../../schemas/autoRoles.js");
 const mutes = require("../../../schemas/moderation/mutes.js");
 const muteRoles = require("../../../schemas/moderation/muteRoles.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/members.js");
+const inviteData = require("../../../schemas/events/invites.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { memberDoc } = require("../../../utils/docs.js");
 const { roleProblem } = require("../../../utils/permissions.js");
 const { joinLimited } = require("../../../utils/fields.js");
 const { findUsedInvite } = require("../../../utils/invites.js");
 
-// Never handed back on rejoin: a kicked or banned moderator must not regain
-// these just by coming back.
+// Never handed back on rejoin: a kicked or banned moderator must not regain these just by coming back.
 const ELEVATED = [
 	PermissionFlagsBits.Administrator,
 	PermissionFlagsBits.ManageGuild,
 	PermissionFlagsBits.ManageRoles,
 	PermissionFlagsBits.ManageChannels,
 	PermissionFlagsBits.ManageMessages,
+	PermissionFlagsBits.ManageThreads,
+	PermissionFlagsBits.ManageWebhooks,
+	PermissionFlagsBits.ManageNicknames,
+	PermissionFlagsBits.ManageGuildExpressions,
+	PermissionFlagsBits.ManageEvents,
 	PermissionFlagsBits.BanMembers,
 	PermissionFlagsBits.KickMembers,
 	PermissionFlagsBits.ModerateMembers,
+	PermissionFlagsBits.MuteMembers,
+	PermissionFlagsBits.DeafenMembers,
+	PermissionFlagsBits.MoveMembers,
+	PermissionFlagsBits.MentionEveryone,
+	PermissionFlagsBits.ViewAuditLog,
 ];
 
 const NEW_ACCOUNT_DAYS = 7;
@@ -33,7 +40,6 @@ module.exports = {
 	async execute(member, client) {
 		const { guild } = member;
 
-		// Autoroles, roles held before leaving, and the mute role if still muted.
 		const [autoroleData, previous, muted, muteRole] = await Promise.all([
 			autoroles.findOne({ Guild: guild.id }),
 			logs.findOne({ Guild: guild.id, User: member.id, Left: true }),
@@ -61,6 +67,12 @@ module.exports = {
 		}
 
 		const invite = await findUsedInvite(guild);
+		if (invite?.uses !== undefined) {
+			await inviteData.updateOne(
+				{ Guild: guild.id, Invite: invite.code },
+				{ Uses: invite.uses },
+			);
+		}
 
 		// memberDoc resets Left/LeftAt, so a returning member is re-flagged.
 		await logs.updateOne(
@@ -71,15 +83,11 @@ module.exports = {
 			},
 		);
 
-		const channel = await getAuditChannel(guild, client);
-		if (!channel) return;
-
 		const inviterId = invite?.inviterId;
 		const created = member.user.createdTimestamp;
 		const isNew = Date.now() - created < NEW_ACCOUNT_DAYS * 86_400_000;
-		const embed = fkzEmbed()
+		const embed = fkzEmbed({ id: member.id })
 			.setTitle(`${member.user.username} Has Joined the Server!`)
-			.setFooter({ text: `FKZ • ID: ${member.id}` })
 			.setAuthor({
 				name: "Member Joined",
 				iconURL: member.user.displayAvatarURL({ size: 256 }),
@@ -114,6 +122,6 @@ module.exports = {
 				},
 			);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(guild, client, embed);
 	},
 };

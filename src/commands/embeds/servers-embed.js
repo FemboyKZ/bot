@@ -2,13 +2,71 @@ const {
 	SlashCommandBuilder,
 	PermissionFlagsBits,
 	ChannelType,
-	MessageFlags,
 } = require("discord.js");
-const {
-	fkzEmbed,
-	fetchBotMessage,
-	FKZ_BANNER,
-} = require("../../utils/embeds.js");
+const { fkzEmbed, FKZ_BANNER } = require("../../utils/embeds.js");
+const { postOrEdit } = require("../../utils/messages.js");
+const { ephemeral } = require("../../utils/interactions.js");
+
+// [flag, name, address] per server, by section.
+const CSGO = {
+	"Whitelist Servers": [
+		["eu", "128t #1 Global", "eu.femboykz.com:27025"],
+		["us", "128t #1 Global", "na.femboykz.com:27025"],
+		["eu", "128t #2 Global", "eu.femboykz.com:27030"],
+		["us", "64t AutoBH", "na.femboykz.com:27035"],
+		["eu", "64t AutoBH", "eu.femboykz.com:27045"],
+	],
+	"Public Servers": [
+		["eu", "128t #1 Global", "eu.femboykz.com:27035"],
+		["us", "128t #1 Global", "na.femboykz.com:27030"],
+		["eu", "128t #2 Global", "eu.femboykz.com:27040"],
+	],
+};
+
+const CS2 = {
+	"Whitelist Servers": [
+		["eu", "KZ 1", "eu.femboykz.com:27015"],
+		["eu", "KZ 2", "eu.femboykz.com:27016"],
+	],
+	"Public Servers": [
+		["eu", "KZ 1", "eu.femboykz.com:27017"],
+		["eu", "KZ 2", "eu.femboykz.com:27019"],
+		["eu", "KZ 3", "eu.femboykz.com:27020"],
+		["eu", "KZ 4", "eu.femboykz.com:27021"],
+		["us", "KZ 1", "na.femboykz.com:27015"],
+		["us", "KZ 2", "na.femboykz.com:27016"],
+		["us", "KZ 3", "na.femboykz.com:27017"],
+		["us", "KZ 4", "na.femboykz.com:27018"],
+		["us", "KZ 5", "na.femboykz.com:27019"],
+		["hk", "KZ 1", "as.femboykz.com:26532"],
+		["au", "KZ 1", "au.femboykz.com:25064"],
+		["br", "KZ 1", "sa.femboykz.com:25126"],
+		["za", "KZ 1", "za.femboykz.com:26518"],
+	],
+};
+
+// 27015 is the default port, so it isn't shown.
+function serversEmbed(title, game, sections) {
+	const fields = [];
+	for (const [section, servers] of Object.entries(sections)) {
+		fields.push({ name: section, value: "** **", inline: false });
+		servers.forEach(([flag, name, address], i) => {
+			fields.push({
+				name: `:flag_${flag}:  **${name}**`,
+				value: `[*${address.replace(/:27015$/, "")}*](<https://${game}.femboykz.com/connect.php?ip=${address}>)`,
+				inline: true,
+			});
+			// Blank middle column: two servers per row.
+			if (i % 2 === 0 && i < servers.length - 1) {
+				fields.push({ name: "\u200B", value: "\u200B", inline: true });
+			}
+		});
+	}
+	return fkzEmbed({ timestamp: false })
+		.setTitle(title)
+		.setImage(FKZ_BANNER)
+		.addFields(fields);
+}
 
 module.exports = {
 	data: new SlashCommandBuilder()
@@ -34,253 +92,19 @@ module.exports = {
 		const channel =
 			interaction.options.getChannel("channel") || interaction.channel;
 
-		const csgoWLeu = "eu.femboykz.com:27025";
-		const csgoGLeu1 = "eu.femboykz.com:27030";
-		const csgoGLeu2 = "eu.femboykz.com:27035";
-		const csgoGLeu3 = "eu.femboykz.com:27040";
-		const csgo64eu = "eu.femboykz.com:27045";
+		const embedCSGO = serversEmbed("**CS:GO Servers**", "csgo", CSGO);
+		const embedCS2 = serversEmbed("**CS2 Servers**", "cs2", CS2);
 
-		const csgoWLna = "na.femboykz.com:27025";
-		const csgoGLna = "na.femboykz.com:27030";
-		const csgo64na = "na.femboykz.com:27035";
-
-		const cs2WLeu = "eu.femboykz.com";
-		const cs2WLeu2 = "eu.femboykz.com:27016";
-		const cs2KZeu = "eu.femboykz.com:27017";
-		const cs2KZeu2 = "eu.femboykz.com:27019";
-		const cs2KZeu3 = "eu.femboykz.com:27020";
-		const cs2KZeu4 = "eu.femboykz.com:27021";
-
-		const cs2KZna = "na.femboykz.com";
-		const cs2KZna2 = "na.femboykz.com:27016";
-		const cs2KZna3 = "na.femboykz.com:27017";
-		const cs2KZna4 = "na.femboykz.com:27018";
-		const cs2KZna5 = "na.femboykz.com:27019";
-
-		const cs2KZas = "as.femboykz.com:26532";
-		const cs2KZau = "au.femboykz.com:25064";
-		const cs2KZsa = "sa.femboykz.com:25126";
-		const cs2KZza = "za.femboykz.com:26518";
-
-		const embedCSGO = fkzEmbed({ timestamp: false })
-			.setTitle("**CS:GO Servers**")
-			.setImage(FKZ_BANNER)
-			.addFields([
-				{
-					name: "Whitelist Servers",
-					value: "** **",
-					inline: false,
-				},
-				{
-					name: ":flag_eu:  **128t #1 Global**",
-					value: `[*${csgoWLeu}*](<https://csgo.femboykz.com/connect.php?ip=${csgoWLeu}>)`,
-					inline: true,
-				},
-				{
-					name: "\u200B",
-					value: "\u200B",
-					inline: true,
-				},
-				{
-					name: ":flag_us:  **128t #1 Global**",
-					value: `[*${csgoWLna}*](<https://csgo.femboykz.com/connect.php?ip=${csgoWLna}>)`,
-					inline: true,
-				},
-				{
-					name: ":flag_eu:  **128t #2 Global**",
-					value: `[*${csgoGLeu1}*](<https://csgo.femboykz.com/connect.php?ip=${csgoGLeu1}>)`,
-					inline: true,
-				},
-				{
-					name: "\u200B",
-					value: "\u200B",
-					inline: true,
-				},
-				{
-					name: ":flag_us:  **64t AutoBH**",
-					value: `[*${csgo64na}*](<https://csgo.femboykz.com/connect.php?ip=${csgo64na}>)`,
-					inline: true,
-				},
-				{
-					name: ":flag_eu:  **64t AutoBH**",
-					value: `[*${csgo64eu}*](<https://csgo.femboykz.com/connect.php?ip=${csgo64eu}>)`,
-					inline: true,
-				},
-				{
-					name: "Public Servers",
-					value: "** **",
-					inline: false,
-				},
-				{
-					name: ":flag_eu:  **128t #1 Global**",
-					value: `[*${csgoGLeu2}*](<https://csgo.femboykz.com/connect.php?ip=${csgoGLeu2}>)`,
-					inline: true,
-				},
-				{
-					name: "\u200B",
-					value: "\u200B",
-					inline: true,
-				},
-				{
-					name: ":flag_us:  **128t #1 Global**",
-					value: `[*${csgoGLna}*](<https://csgo.femboykz.com/connect.php?ip=${csgoGLna}>)`,
-					inline: true,
-				},
-				{
-					name: ":flag_eu:  **128t #2 Global**",
-					value: `[*${csgoGLeu3}*](<https://csgo.femboykz.com/connect.php?ip=${csgoGLeu3}>)`,
-					inline: true,
-				},
-			]);
-
-		const embedCS2 = fkzEmbed({ timestamp: false })
-			.setTitle("**CS2 Servers**")
-			.setImage(FKZ_BANNER)
-			.addFields([
-				{
-					name: "Whitelist Servers",
-					value: "** **",
-					inline: false,
-				},
-				{
-					name: ":flag_eu:  **KZ 1**",
-					value: `[*${cs2WLeu}*](<https://cs2.femboykz.com/connect.php?ip=${cs2WLeu}:27015>)`,
-					inline: true,
-				},
-				{
-					name: "\u200B",
-					value: "\u200B",
-					inline: true,
-				},
-				{
-					name: ":flag_eu:  **KZ 2**",
-					value: `[*${cs2WLeu2}*](<https://cs2.femboykz.com/connect.php?ip=${cs2WLeu2}>)`,
-					inline: true,
-				},
-				{
-					name: "Public Servers",
-					value: "** **",
-					inline: false,
-				},
-				{
-					name: ":flag_eu:  **KZ 1**",
-					value: `[*${cs2KZeu}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZeu}>)`,
-					inline: true,
-				},
-				{
-					name: "\u200B",
-					value: "\u200B",
-					inline: true,
-				},
-				{
-					name: ":flag_eu:  **KZ 2**",
-					value: `[*${cs2KZeu2}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZeu2}>)`,
-					inline: true,
-				},
-				{
-					name: ":flag_eu:  **KZ 3**",
-					value: `[*${cs2KZeu3}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZeu3}>)`,
-					inline: true,
-				},
-				{
-					name: "\u200B",
-					value: "\u200B",
-					inline: true,
-				},
-				{
-					name: ":flag_eu:  **KZ 4**",
-					value: `[*${cs2KZeu4}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZeu4}>)`,
-					inline: true,
-				},
-				{
-					name: ":flag_us:  **KZ 1**",
-					value: `[*${cs2KZna}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZna}:27015>)`,
-					inline: true,
-				},
-				{
-					name: "\u200B",
-					value: "\u200B",
-					inline: true,
-				},
-				{
-					name: ":flag_us:  **KZ 2**",
-					value: `[*${cs2KZna2}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZna2}>)`,
-					inline: true,
-				},
-				{
-					name: ":flag_us:  **KZ 3**",
-					value: `[*${cs2KZna3}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZna3}>)`,
-					inline: true,
-				},
-				{
-					name: "\u200B",
-					value: "\u200B",
-					inline: true,
-				},
-				{
-					name: ":flag_us:  **KZ 4**",
-					value: `[*${cs2KZna4}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZna4}>)`,
-					inline: true,
-				},
-				{
-					name: ":flag_us:  **KZ 5**",
-					value: `[*${cs2KZna5}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZna5}>)`,
-					inline: true,
-				},
-				{
-					name: "\u200B",
-					value: "\u200B",
-					inline: true,
-				},
-				{
-					name: ":flag_hk:  **KZ 1**",
-					value: `[*${cs2KZas}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZas}>)`,
-					inline: true,
-				},
-				{
-					name: ":flag_au:  **KZ 1**",
-					value: `[*${cs2KZau}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZau}>)`,
-					inline: true,
-				},
-				{
-					name: "\u200B",
-					value: "\u200B",
-					inline: true,
-				},
-				{
-					name: ":flag_br:  **KZ 1**",
-					value: `[*${cs2KZsa}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZsa}>)`,
-					inline: true,
-				},
-				{
-					name: ":flag_za:  **KZ 1**",
-					value: `[*${cs2KZza}*](<https://cs2.femboykz.com/connect.php?ip=${cs2KZza}>)`,
-					inline: true,
-				},
-			]);
-
-		let sent;
-		if (message) {
-			const { message: target, error } = await fetchBotMessage(
-				interaction.guild,
-				channel,
-				message,
-			);
-			if (error) {
-				return interaction.reply({
-					content: error,
-					flags: MessageFlags.Ephemeral,
-				});
-			}
-			sent = await target.edit({ embeds: [embedCSGO, embedCS2] });
-		} else {
-			sent = await channel.send({
-				embeds: [embedCSGO, embedCS2],
-			});
-		}
-		await interaction.reply({
-			content: `The embeds have been ${message ? "updated" : "posted"} in ${sent.channel}.`,
-			flags: MessageFlags.Ephemeral,
-		});
+		const { message: sent, error } = await postOrEdit(
+			interaction.guild,
+			channel,
+			message,
+			{ embeds: [embedCSGO, embedCS2] },
+		);
+		if (error) return ephemeral(interaction, error);
+		await ephemeral(
+			interaction,
+			`The embeds have been ${message ? "updated" : "posted"} in ${sent.channel}.`,
+		);
 	},
 };

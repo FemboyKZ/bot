@@ -4,6 +4,7 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
+const { ephemeral } = require("../../utils/interactions.js");
 const { modReason, REASON_MAX } = require("../../utils/permissions.js");
 
 module.exports = {
@@ -29,11 +30,7 @@ module.exports = {
 		const user = interaction.options.getUser("user");
 		const reason =
 			interaction.options.getString("reason") || "No reason provided";
-		const fail = (description) =>
-			interaction.reply({
-				embeds: [fkzEmbed().setTitle("Error").setDescription(description)],
-				flags: MessageFlags.Ephemeral,
-			});
+		const fail = (content) => ephemeral(interaction, content);
 
 		const existing = await interaction.guild.bans
 			.fetch({ user, force: true })

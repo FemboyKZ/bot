@@ -2,7 +2,7 @@ const { model, Schema } = require("mongoose");
 
 const automodRules = new Schema({
 	Guild: { type: String, required: true },
-	Rule: { type: String, unique: true, required: true }, // ID
+	Rule: { type: String, unique: true, required: true },
 	User: { type: String, default: null }, // creator
 	Name: { type: String, default: null },
 	Created: { type: Date, default: null },
@@ -13,7 +13,8 @@ const automodRules = new Schema({
 				Type: { type: String, required: true }, // KEYWORD, MENTION_SPAM, etc.
 				Keywords: { type: [String], default: [] }, // For KEYWORD triggers
 				MentionLimit: { type: Number, default: null }, // For MENTION_SPAM triggers
-				RegexPatterns: { type: [String], default: [] }, // For KEYWORD_PRESET triggers
+				RegexPatterns: { type: [String], default: [] }, // For KEYWORD triggers
+				AllowList: { type: [String], default: [] }, // Exceptions to the keywords/presets
 				Presets: { type: [String], default: [] }, // For KEYWORD_PRESET triggers
 			},
 		],
@@ -28,6 +29,8 @@ const automodRules = new Schema({
 		],
 		default: [],
 	},
+	ExemptRoles: { type: [String], default: [] },
+	ExemptChannels: { type: [String], default: [] },
 });
 
 automodRules.index({ Guild: 1 });

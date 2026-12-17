@@ -1,8 +1,5 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/invites.js");
 const { inviteDoc } = require("../../../utils/docs.js");
@@ -19,9 +16,6 @@ module.exports = {
 		await logs.updateOne({ Guild: guild.id, Invite: invite.code }, doc, {
 			upsert: true,
 		});
-
-		const channel = await getAuditChannel(guild, client);
-		if (!channel) return;
 
 		const embed = fkzEmbed()
 			.setFooter({ text: `FKZ` })
@@ -47,6 +41,6 @@ module.exports = {
 				},
 			);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(guild, client, embed);
 	},
 };

@@ -1,4 +1,5 @@
-const { Collection, PermissionsBitField } = require("discord.js");
+const { setTimeout: sleep } = require("timers/promises");
+const { ChannelType, Collection, PermissionsBitField } = require("discord.js");
 const automodData = require("../schemas/events/automodRules.js");
 const banData = require("../schemas/events/bans.js");
 const channelData = require("../schemas/events/channels.js");
@@ -11,6 +12,7 @@ const stickerData = require("../schemas/events/stickers.js");
 const threadData = require("../schemas/events/threads.js");
 const {
 	automodRuleDoc,
+	banDoc,
 	channelDoc,
 	emojiDoc,
 	guildDoc,
@@ -19,10 +21,9 @@ const {
 	roleDoc,
 	stickerDoc,
 	threadDoc,
-} = require("../utils/docs.js");
-const { seedInvites } = require("../utils/invites.js");
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+} = require("./docs.js");
+const { seedInvites } = require("./invites.js");
+const { pruneRoleConfigs } = require("./roleConfigs.js");
 
 // Ignores subdocument _ids, which a fresh doc never has.
 const comparable = (value) =>
@@ -34,8 +35,8 @@ function differs(newData, existing) {
 	);
 }
 
-// discord.js already queues and waits out 429s itself, so only server errors
-// and network blips are worth retrying here.
+// discord.js already queues and waits out 429s itself,
+// so only server errors and network blips are worth retrying here.
 async function withRetry(label, fn, { retries = 3, baseDelay = 1000 } = {}) {
 	for (let attempt = 0; ; attempt += 1) {
 		try {
@@ -64,6 +65,7 @@ function botCan(guild, ...flags) {
 }
 
 // `softDelete` ({ update, isDeleted(doc) }) flags gone records instead of deleting them.
+// Records missing from liveCache are only removed if `prunable(doc)`.
 async function syncData({
 	dbCollection,
 	guildId,
@@ -71,6 +73,7 @@ async function syncData({
 	liveCache,
 	createNewData,
 	softDelete = null,
+	prunable = () => true,
 }) {
 	const dbData = await dbCollection.find({ Guild: guildId }).lean();
 	const dbMap = new Map(dbData.map((item) => [item[dbKey], item]));
@@ -99,7 +102,7 @@ async function syncData({
 	}
 
 	for (const doc of dbData) {
-		if (seenIds.has(doc._id.toString())) continue;
+		if (seenIds.has(doc._id.toString()) || !prunable(doc)) continue;
 		if (softDelete) {
 			// Keep the original timestamp of records already flagged.
 			if (softDelete.isDeleted(doc)) continue;
@@ -144,9 +147,7 @@ async function runIndividually(collection, bulkOps) {
 function category(label, fn) {
 	return async (guild) => {
 		try {
-			const done = await fn(guild);
-			if (done !== false)
-				console.log(`Synced ${label} for guild: ${guild.name}`);
+			await fn(guild);
 		} catch (error) {
 			console.error(`Error syncing ${label} for ${guild.name}:`, error);
 			throw error;
@@ -164,7 +165,7 @@ const syncGuild = category("guild", async (guild) => {
 const syncGuildAutomodRules = category("automod rules", async (guild) => {
 	if (!botCan(guild, PermissionsBitField.Flags.ManageGuild)) {
 		console.log(`Skipping automod for ${guild.name} (missing ManageGuild)`);
-		return false;
+		return;
 	}
 	await syncData({
 		dbCollection: automodData,
@@ -180,10 +181,10 @@ const syncGuildAutomodRules = category("automod rules", async (guild) => {
 const syncGuildBans = category("bans", async (guild) => {
 	if (!botCan(guild, PermissionsBitField.Flags.BanMembers)) {
 		console.log(`Skipping bans for ${guild.name} (missing BanMembers)`);
-		return false;
+		return;
 	}
-	// One request returns at most 1000 bans; page with `after` so large ban
-	// lists aren't truncated (and the rest pruned from the DB).
+	// One request returns at most 1000 bans;
+	// page with `after` so large ban lists aren't truncated (and the rest pruned from the DB).
 	const bans = new Collection();
 	let after;
 	for (;;) {
@@ -199,11 +200,7 @@ const syncGuildBans = category("bans", async (guild) => {
 		guildId: guild.id,
 		dbKey: "User",
 		liveCache: bans,
-		createNewData: (ban) => ({
-			Guild: guild.id,
-			User: ban.user.id,
-			Reason: ban.reason ?? null,
-		}),
+		createNewData: banDoc,
 	});
 });
 
@@ -230,7 +227,7 @@ const syncGuildEmojis = category("emojis", async (guild) => {
 const syncGuildInvites = category("invites", async (guild) => {
 	if (!botCan(guild, PermissionsBitField.Flags.ManageGuild)) {
 		console.log(`Skipping invites for ${guild.name} (missing ManageGuild)`);
-		return false;
+		return;
 	}
 	const invites = await withRetry("invites.fetch", () => guild.invites.fetch());
 	seedInvites(guild.id, invites);
@@ -266,6 +263,7 @@ const syncGuildRoles = category("roles", async (guild) => {
 		liveCache: await withRetry("roles.fetch", () => guild.roles.fetch()),
 		createNewData: roleDoc,
 	});
+	await pruneRoleConfigs(guild);
 });
 
 const syncGuildStickers = category("stickers", async (guild) => {
@@ -286,8 +284,8 @@ const syncGuildThreads = category("threads", async (guild) => {
 	);
 	for (const [id, thread] of active.threads) threadMap.set(id, thread);
 
-	// fetchArchived returns at most 100 per call, so follow `hasMore` to avoid
-	// pruning valid older threads. Capped to stay clear of runaway loops.
+	// fetchArchived returns at most 100 per call, so follow `hasMore`; capped to stay clear of runaway loops.
+	// True if every archived thread of `type` was listed.
 	const fetchArchived = async (parent, type) => {
 		let before;
 		for (let page = 0; page < 20; page += 1) {
@@ -297,14 +295,16 @@ const syncGuildThreads = category("threads", async (guild) => {
 					parent.threads.fetchArchived({ type, before, limit: 100 }),
 				);
 			} catch {
-				return; // missing perms / unsupported channel type
+				return false; // missing perms / unsupported channel type
 			}
-			if (!fetched?.threads?.size) return;
 			for (const [id, thread] of fetched.threads) threadMap.set(id, thread);
-			if (!fetched.hasMore) return;
+			if (!fetched.hasMore || !fetched.threads.size) return true;
 			before = fetched.threads.last();
 		}
+		return false;
 	};
+	// Parents whose archived threads were listed in full; records under the others are kept.
+	const listed = { public: new Set(), private: new Set() };
 
 	// Pre-check perms per channel so we don't fire calls that 403,
 	// those count toward Discord's invalid-request limit.
@@ -320,9 +320,12 @@ const syncGuildThreads = category("threads", async (guild) => {
 		) {
 			continue;
 		}
-		await fetchArchived(parent, "public");
-		if (perms.has(PermissionsBitField.Flags.ManageThreads)) {
-			await fetchArchived(parent, "private");
+		if (await fetchArchived(parent, "public")) listed.public.add(parent.id);
+		if (
+			perms.has(PermissionsBitField.Flags.ManageThreads) &&
+			(await fetchArchived(parent, "private"))
+		) {
+			listed.private.add(parent.id);
 		}
 	}
 
@@ -332,36 +335,43 @@ const syncGuildThreads = category("threads", async (guild) => {
 		dbKey: "Thread",
 		liveCache: threadMap,
 		createNewData: threadDoc,
+		// A thread whose parent is gone went with it.
+		prunable: (doc) =>
+			!guild.channels.cache.has(doc.Parent) ||
+			(doc.Type === ChannelType.PrivateThread
+				? listed.private
+				: listed.public
+			).has(doc.Parent),
 	});
 });
 
-module.exports = (client) => {
-	client.syncGuildData = async (guild) => {
-		// allSettled so one perm-gated category failing doesn't abort the rest.
-		const tasks = {
-			guild: syncGuild(guild),
-			members: syncGuildMembers(guild),
-			automod: syncGuildAutomodRules(guild),
-			bans: syncGuildBans(guild),
-			channels: syncGuildChannels(guild),
-			emojis: syncGuildEmojis(guild),
-			invites: syncGuildInvites(guild),
-			roles: syncGuildRoles(guild),
-			stickers: syncGuildStickers(guild),
-			threads: syncGuildThreads(guild),
-		};
-		const labels = Object.keys(tasks);
-		const results = await Promise.allSettled(Object.values(tasks));
-		const failed = results
-			.map((r, i) => (r.status === "rejected" ? labels[i] : null))
-			.filter(Boolean);
-
-		if (failed.length) {
-			console.warn(
-				`Partial sync for ${guild.name} - failed: ${failed.join(", ")}`,
-			);
-		} else {
-			console.log(`Completed full sync for guild: ${guild.name}`);
-		}
+async function syncGuildData(guild) {
+	// allSettled so one perm-gated category failing doesn't abort the rest.
+	const tasks = {
+		guild: syncGuild(guild),
+		members: syncGuildMembers(guild),
+		automod: syncGuildAutomodRules(guild),
+		bans: syncGuildBans(guild),
+		channels: syncGuildChannels(guild),
+		emojis: syncGuildEmojis(guild),
+		invites: syncGuildInvites(guild),
+		roles: syncGuildRoles(guild),
+		stickers: syncGuildStickers(guild),
+		threads: syncGuildThreads(guild),
 	};
-};
+	const labels = Object.keys(tasks);
+	const results = await Promise.allSettled(Object.values(tasks));
+	const failed = results
+		.map((r, i) => (r.status === "rejected" ? labels[i] : null))
+		.filter(Boolean);
+
+	if (failed.length) {
+		console.warn(
+			`Partial sync for ${guild.name} - failed: ${failed.join(", ")}`,
+		);
+	} else {
+		console.log(`Completed full sync for guild: ${guild.name}`);
+	}
+}
+
+module.exports = { syncGuildData };

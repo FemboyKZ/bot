@@ -4,11 +4,12 @@ const {
 	MessageFlags,
 } = require("discord.js");
 const {
-	outranks,
+	targetProblem,
 	modReason,
 	REASON_MAX,
 } = require("../../utils/permissions.js");
 const { fkzEmbed } = require("../../utils/embeds.js");
+const { ephemeral } = require("../../utils/interactions.js");
 const mutes = require("../../schemas/moderation/mutes.js");
 const roles = require("../../schemas/moderation/muteRoles.js");
 
@@ -60,13 +61,12 @@ module.exports = {
 				embeds: [fkzEmbed().setTitle(title).setDescription(description)],
 				flags: MessageFlags.Ephemeral,
 			});
-		const fail = (description) => reply("Error", description);
+		const fail = (content) => ephemeral(interaction, content);
 
 		const member = await guild.members.fetch(user.id).catch(() => null);
 		if (!member) return fail(`User <@${user.id}> is not in this server.`);
-		if (!outranks(interaction, member)) {
-			return fail(`You can't mute <@${user.id}>, their role is above yours.`);
-		}
+		const problem = targetProblem(interaction, member, "mute");
+		if (problem) return fail(problem);
 
 		if (duration) {
 			if (!member.moderatable) return fail(`I can't time out <@${user.id}>.`);

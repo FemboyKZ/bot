@@ -1,5 +1,6 @@
 const { embedLength } = require("discord.js");
 const { getSystem } = require("./systemConfig.js");
+const { fkzEmbed } = require("./embeds.js");
 
 // Discord's per-message limits.
 const MAX_EMBEDS = 10;
@@ -9,14 +10,7 @@ const BATCH_DELAY = 1000;
 const queues = new Map();
 const warnedMissing = new Set();
 
-/**
- * Resolve the configured audit-log channel for a guild (set with
- * /audit-logs setup), or null if logging isn't set up / the channel is gone.
- *
- * @param {import("discord.js").Guild | null | undefined} guild
- * @param {import("discord.js").Client} client
- * @returns {Promise<import("discord.js").GuildTextBasedChannel|null>}
- */
+// The channel set with /audit-logs setup, or null if unset or gone.
 async function getAuditChannel(guild, client) {
 	if (!guild) return null;
 	const data = await getSystem(guild.id, "audit-logs");
@@ -40,9 +34,8 @@ function getBotLogChannel(client) {
 	return id ? (client.channels.cache.get(id) ?? null) : null;
 }
 
-// Embed-only payloads are batched for a second so bursts stay under rate
-// limits and resolve to null; payloads with files go out at once and resolve
-// to the sent message (null on failure). Never throws.
+// Embed-only payloads are batched for a second so bursts stay under rate limits and resolve to null;
+// payloads with files go out at once and resolve to the sent message (null on failure). Never throws.
 async function sendAudit(channel, payload) {
 	if (!channel) return null;
 	if (!payload.files?.length) {
@@ -101,4 +94,39 @@ function flushAudits() {
 	return Promise.all([...queues.keys()].map(flush));
 }
 
-module.exports = { getAuditChannel, getBotLogChannel, sendAudit, flushAudits };
+async function logAudit(guild, client, embed) {
+	const channel = await getAuditChannel(guild, client);
+	if (channel) await sendAudit(channel, { embeds: [embed] });
+}
+
+async function logBotGuild(guild, client, joined) {
+	const channel = getBotLogChannel(client);
+	if (!channel) return;
+	const owner = await client.users.fetch(guild.ownerId).catch(() => null);
+	const embed = fkzEmbed()
+		.setColor(joined ? "Green" : "Red")
+		.setTitle(`FKZ Bot has ${joined ? "joined a new" : "left a"} server.`)
+		.addFields([
+			{ name: "Server", value: `> ${guild.name}` },
+			{ name: "Server Membercount", value: `> ${guild.memberCount}` },
+			{
+				name: "Server Owner",
+				value: `> ${owner?.username || "Unknown"} / ${guild.ownerId}`,
+			},
+			{
+				name: "Server Age",
+				value: `> <t:${Math.floor(guild.createdTimestamp / 1000)}:R>`,
+			},
+		])
+		.setFooter({ text: `Guild ${joined ? "Joined" : "Left"} - ${guild.id}` });
+	await channel.send({ embeds: [embed] });
+}
+
+module.exports = {
+	getAuditChannel,
+	getBotLogChannel,
+	sendAudit,
+	flushAudits,
+	logAudit,
+	logBotGuild,
+};

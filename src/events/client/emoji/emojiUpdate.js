@@ -1,8 +1,5 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/emojis.js");
 const { emojiDoc } = require("../../../utils/docs.js");
@@ -20,12 +17,8 @@ module.exports = {
 		const rename = changeField("Name", oldEmoji.name, newEmoji.name);
 		if (!rename) return;
 
-		const channel = await getAuditChannel(newEmoji.guild, client);
-		if (!channel) return;
-
 		const authorId = newEmoji.author?.id ?? logData?.User;
-		const embed = fkzEmbed()
-			.setFooter({ text: `FKZ • ID: ${newEmoji.id}` })
+		const embed = fkzEmbed({ id: newEmoji.id })
 			.setTitle("Emoji Edited")
 			.setImage(newEmoji.imageURL({ size: 128 }))
 			.addFields(
@@ -37,6 +30,6 @@ module.exports = {
 				rename,
 			);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(newEmoji.guild, client, embed);
 	},
 };

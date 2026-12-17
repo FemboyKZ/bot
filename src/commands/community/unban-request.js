@@ -3,7 +3,7 @@ const {
 	ModalBuilder,
 	TextInputBuilder,
 	TextInputStyle,
-	ActionRowBuilder,
+	LabelBuilder,
 } = require("discord.js");
 const {
 	showRequestForm,
@@ -12,42 +12,45 @@ const {
 	reviewButtons,
 } = require("../../utils/requests.js");
 
+// An accepted request is replaced by a new one, for users banned again.
 const STATUS_MESSAGE = {
 	false: "Unfortunately your unban request has been denied.",
-	true: "You have already been unbanned.",
 	null: "You have already requested, please check again later.",
 };
 
 const modal = new ModalBuilder()
 	.setCustomId("modalUnban")
 	.setTitle("Unban Request form")
-	.addComponents(
-		new ActionRowBuilder().addComponents(
-			new TextInputBuilder()
-				.setCustomId("steamUnban")
-				.setLabel("What is your SteamID, or Steam Profile URL")
-				.setPlaceholder("STEAM_1:0:XXX, replace X with your ID")
-				.setStyle(TextInputStyle.Short)
-				.setMaxLength(100),
-		),
-		new ActionRowBuilder().addComponents(
-			new TextInputBuilder()
-				.setCustomId("reasonUnban")
-				.setLabel("Why should you get unbanned?")
-				.setPlaceholder(
-					"Why were you banned? Why would we trust that you won't do it again? Etc.",
-				)
-				.setStyle(TextInputStyle.Paragraph)
-				.setMaxLength(500),
-		),
-		new ActionRowBuilder().addComponents(
-			new TextInputBuilder()
-				.setCustomId("serverUnban")
-				.setLabel("Which server were you banned from?")
-				.setPlaceholder("Server name or ID")
-				.setStyle(TextInputStyle.Short)
-				.setMaxLength(200),
-		),
+	.addLabelComponents(
+		new LabelBuilder()
+			.setLabel("What is your SteamID, or Steam Profile URL")
+			.setTextInputComponent(
+				new TextInputBuilder()
+					.setCustomId("steamUnban")
+					.setPlaceholder("STEAM_1:0:XXX, replace X with your ID")
+					.setStyle(TextInputStyle.Short)
+					.setMaxLength(100),
+			),
+		new LabelBuilder()
+			.setLabel("Why should you get unbanned?")
+			.setTextInputComponent(
+				new TextInputBuilder()
+					.setCustomId("reasonUnban")
+					.setPlaceholder(
+						"Why were you banned? Why would we trust that you won't do it again? Etc.",
+					)
+					.setStyle(TextInputStyle.Paragraph)
+					.setMaxLength(500),
+			),
+		new LabelBuilder()
+			.setLabel("Which server were you banned from?")
+			.setTextInputComponent(
+				new TextInputBuilder()
+					.setCustomId("serverUnban")
+					.setPlaceholder("Server name or ID")
+					.setStyle(TextInputStyle.Short)
+					.setMaxLength(200),
+			),
 	);
 
 module.exports = {
@@ -62,6 +65,7 @@ module.exports = {
 			modal,
 			disabled: "The unban requests are currently disabled.",
 			statusMessages: STATUS_MESSAGE,
+			renewAccepted: true,
 		});
 	},
 
@@ -75,6 +79,7 @@ module.exports = {
 				type: "unban",
 				title: "New Unban Request",
 				review: true,
+				renewAccepted: true,
 				fields: [
 					{ name: "SteamID64", value: steamId },
 					{

@@ -41,7 +41,7 @@ Database(MongoDB) / Discord Embeds, enabled per server with `/audit-logs setup`
 - Messages (deletion with who deleted it, edit, bulk deletion with a .txt of the messages, reactions)
 - Emojis (creation/deletion/update)
 - Stickers (creation/deletion/update)
-- Users (update name/nickname/avatar/banner)
+- Users (update name/nickname/avatar)
 - Members (join with account age, leave with roles and time in server, nickname/roles, timeouts, boosts)
 - Server (settings updates)
 - Scheduled events and stage instances
@@ -61,7 +61,7 @@ Database(MongoDB) / Discord Embeds, enabled per server with `/audit-logs setup`
 
 ### Roles
 
-- Reaction-roles (add/remove, by message link or ID)
+- Reaction-roles (add/remove/list, by message link or ID)
 - Auto-roles (add/remove/list); rejoining members get their previous roles back
 - Role-all
 - Role-missing (backfill reaction-roles)
@@ -83,9 +83,9 @@ Database(MongoDB) / Discord Embeds, enabled per server with `/audit-logs setup`
 
 ### Misc / FKZ Specific
 
-- Log bot joing/leaving guilds
+- Log bot joining/leaving guilds
 - Whitelist system (setup/disable, requests, status check, responses, role given on accept)
-- Unban system (setup/disable, requests)
+- Unban system (setup/disable, requests; a new request replaces an accepted one)
+- Report/suggestion form (setup/disable)
 - Requesters get a DM when reviewed; `/request-reset` lets someone request again
 - Console logs in `logs/`, kept for `LOG_RETENTION_DAYS` (default 30)
-- Command for fetching members of a Steam Group and writing it in a TXT file

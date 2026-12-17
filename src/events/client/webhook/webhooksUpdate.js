@@ -1,8 +1,5 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 
 module.exports = {
@@ -10,18 +7,14 @@ module.exports = {
 	async execute(webhookChannel, client) {
 		if (!webhookChannel?.guild) return;
 
-		const channel = await getAuditChannel(webhookChannel.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
+		const embed = fkzEmbed({ id: webhookChannel.id })
 			.setTitle("Webhooks Updated")
-			.setFooter({ text: `FKZ • ID: ${webhookChannel.id}` })
 			.addFields({
 				name: "Channel",
 				value: `<#${webhookChannel.id}>`,
 				inline: false,
 			});
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(webhookChannel.guild, client, embed);
 	},
 };

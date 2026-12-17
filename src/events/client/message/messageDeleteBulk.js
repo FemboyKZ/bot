@@ -5,24 +5,44 @@ const {
 } = require("../../../utils/auditChannel.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const logs = require("../../../schemas/events/messages.js");
-const { transcript } = require("../../../utils/messageLog.js");
+const {
+	isLoggable,
+	hasLoggableContent,
+	deletionUpdate,
+	transcript,
+} = require("../../../utils/messageLog.js");
 const { joinLimited } = require("../../../utils/fields.js");
 
 module.exports = {
 	name: Events.MessageBulkDelete,
 	async execute(messages, channel, client) {
 		if (!channel?.guild) return;
+		const guildId = channel.guild.id;
 
-		// Flag any messages we already had on record as deleted.
-		await logs.updateMany(
-			{ Guild: channel.guild.id, Message: { $in: [...messages.keys()] } },
-			{ Deleted: new Date() },
+		// Uncached messages can only flag an existing record.
+		const recorded = messages.filter(
+			(msg) => isLoggable(msg) && hasLoggableContent(msg),
 		);
+		const uncached = [...messages.keys()].filter((id) => !recorded.has(id));
+		await logs.bulkWrite([
+			...recorded.map((msg) => ({
+				updateOne: {
+					filter: { Guild: guildId, Message: msg.id },
+					update: deletionUpdate(msg),
+					upsert: true,
+				},
+			})),
+			{
+				updateMany: {
+					filter: { Guild: guildId, Message: { $in: uncached } },
+					update: { $set: { Deleted: new Date() } },
+				},
+			},
+		]);
 
 		const auditChannel = await getAuditChannel(channel.guild, client);
 		if (!auditChannel) return;
 
-		// (skip partials/webhooks/bots we can't resolve).
 		const byAuthor = new Map();
 		for (const msg of messages.values()) {
 			const author = msg.author;

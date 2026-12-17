@@ -1,24 +1,22 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
 const logs = require("../../../schemas/events/members.js");
 const { fkzEmbed } = require("../../../utils/embeds.js");
 const { joinLimited } = require("../../../utils/fields.js");
+const { memberDoc } = require("../../../utils/docs.js");
 
 module.exports = {
 	name: Events.GuildMemberRemove,
 	async execute(member, client) {
-		// Flag as left instead of deleting the record.
+		// Flag as left instead of deleting the record;
+		// a partial member lacks the fields to create one.
 		// Pre-update record; stands in for an uncached member.
+		const left = { Left: true, LeftAt: new Date() };
 		const data = await logs.findOneAndUpdate(
 			{ Guild: member.guild.id, User: member.id },
-			{ Left: true, LeftAt: new Date() },
+			member.partial ? left : { ...memberDoc(member), ...left },
+			{ upsert: !member.partial },
 		);
-
-		const channel = await getAuditChannel(member.guild, client);
-		if (!channel) return;
 
 		const { guild } = member;
 		const joined = member.joinedTimestamp ?? data?.Joined?.getTime();
@@ -45,6 +43,6 @@ module.exports = {
 				{ name: "Roles", value: roles || "None", inline: false },
 			);
 
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(member.guild, client, embed);
 	},
 };

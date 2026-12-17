@@ -1,9 +1,6 @@
 const { Events } = require("discord.js");
-const {
-	getAuditChannel,
-	sendAudit,
-} = require("../../../utils/auditChannel.js");
-const { fkzEmbed } = require("../../../utils/embeds.js");
+const { logAudit } = require("../../../utils/auditChannel.js");
+const { emojiEmbed } = require("../../../utils/auditEmbeds.js");
 const logs = require("../../../schemas/events/emojis.js");
 const { emojiDoc } = require("../../../utils/docs.js");
 
@@ -19,27 +16,10 @@ module.exports = {
 			{ upsert: true },
 		);
 
-		const channel = await getAuditChannel(emoji.guild, client);
-		if (!channel) return;
-
-		const embed = fkzEmbed()
-			.setFooter({ text: `FKZ • ID: ${emoji.id}` })
-			.setTitle("Emoji Added")
-			.setImage(emoji.imageURL({ size: 128 }))
-			.addFields(
-				{ name: "Name", value: emoji.name, inline: false },
-				{
-					name: "Author",
-					value: author ? `<@${author.id}>` : "Unknown",
-					inline: false,
-				},
-				{
-					name: "Animated?",
-					value: emoji.animated ? "Yes" : "No",
-					inline: false,
-				},
-			);
-
-		await sendAudit(channel, { embeds: [embed] });
+		await logAudit(
+			emoji.guild,
+			client,
+			emojiEmbed("Emoji Added", emoji, author?.id),
+		);
 	},
 };

@@ -1,18 +1,10 @@
-const { PermissionFlagsBits, MessageFlags } = require("discord.js");
+const { PermissionFlagsBits } = require("discord.js");
+const { ephemeral } = require("./interactions.js");
 
 const deny = (interaction, content) =>
-	interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => {});
+	ephemeral(interaction, content).catch(() => {});
 
-/**
- * Gate a command on a permission (Administrator passes every check). Returns
- * true if allowed; otherwise replies with an ephemeral denial and returns false.
- *
- * Usage: `if (!(await requirePermission(interaction, flag))) return;`
- *
- * @param {import("discord.js").Interaction} interaction
- * @param {bigint} permission
- * @returns {Promise<boolean>}
- */
+// Administrator passes every check.
 async function requirePermission(interaction, permission) {
 	if (interaction.memberPermissions?.has(permission)) return true;
 	await deny(interaction, "You don't have perms to use this command.");
@@ -22,8 +14,7 @@ async function requirePermission(interaction, permission) {
 const requireAdmin = (interaction) =>
 	requirePermission(interaction, PermissionFlagsBits.Administrator);
 
-// Bot-wide actions (presence, reloads) affect every guild, so a guild admin
-// isn't enough.
+// Bot-wide actions (presence, reloads) affect every guild, so a guild admin isn't enough.
 async function requireOwner(interaction) {
 	const owner = process.env.OWNER_ID;
 	if (owner && interaction.user.id === owner) return true;
@@ -31,17 +22,21 @@ async function requireOwner(interaction) {
 	return false;
 }
 
-// Moderators act through the bot's role, so check their own rank against the
-// target or they could ban staff above them.
-function outranks(interaction, target) {
-	if (interaction.guild.ownerId === interaction.user.id) return true;
-	return (
-		interaction.member.roles.highest.comparePositionTo(target.roles.highest) > 0
-	);
+// Moderators act through the bot's role, so check their own rank against the target or they could ban staff above them.
+// Null if `verb` is allowed.
+function targetProblem(interaction, target, verb) {
+	if (target.id === interaction.user.id) return `You can't ${verb} yourself.`;
+	const outranks =
+		interaction.guild.ownerId === interaction.user.id ||
+		interaction.member.roles.highest.comparePositionTo(target.roles.highest) >
+			0;
+	return outranks
+		? null
+		: `You can't ${verb} <@${target.id}>, their role is above yours.`;
 }
 
-// The bot is the executor in Discord's audit log, so the reason names the
-// moderator. Reason options cap at REASON_MAX to fit the 512-char limit.
+// The bot is the executor in Discord's audit log, so the reason names the moderator.
+// Reason options cap at REASON_MAX to fit the 512-char limit.
 const REASON_MAX = 450;
 const modReason = (interaction, reason) =>
 	`${interaction.user.tag} (${interaction.user.id}): ${reason}`;
@@ -60,7 +55,7 @@ module.exports = {
 	requireAdmin,
 	requirePermission,
 	requireOwner,
-	outranks,
+	targetProblem,
 	modReason,
 	REASON_MAX,
 	roleProblem,
