@@ -1,5 +1,4 @@
 const { Events } = require("discord.js");
-const { runMigrations } = require("../../../utils/migrations.js");
 const { setErrorSink } = require("../../../utils/handleConsole.js");
 const { getBotLogChannel } = require("../../../utils/auditChannel.js");
 const { codeBlock } = require("../../../utils/fields.js");
@@ -18,7 +17,6 @@ module.exports = {
 		);
 
 		startHeartbeat(client);
-		await runMigrations(client);
 
 		try {
 			await registerCommands(client);
